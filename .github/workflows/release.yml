@@ -156,16 +156,7 @@ jobs:
         run: |
           ASAR=$(find dist -name app.asar -print -quit)
           if [ -z "$ASAR" ]; then echo "::error::no app.asar produced"; exit 1; fi
-          fail=0
-          for needle in "rovant-app/lib/electron-main.js" "rovant-app/lib/preload.js" \
-                        "Rovant:get-platform" "rovant:update:get-state"; do
-            if grep -qa "$needle" "$ASAR"; then
-              echo "ok    $needle"
-            else
-              echo "::error::$needle is missing from $ASAR"; fail=1
-            fi
-          done
-          [ "$fail" -eq 0 ] || exit 1
+          node scripts/verify-package.js "$ASAR"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -287,14 +278,8 @@ jobs:
         run: |
           $asar = Get-ChildItem -Path dist -Recurse -Filter app.asar | Select-Object -First 1
           if (-not $asar) { Write-Error "no app.asar produced"; exit 1 }
-          $bytes = [System.IO.File]::ReadAllBytes($asar.FullName)
-          $text  = [System.Text.Encoding]::Latin1.GetString($bytes)
-          $fail = 0
-          foreach ($needle in @("rovant-app/lib/electron-main.js","rovant-app/lib/preload.js","Rovant:get-platform","rovant:update:get-state")) {
-            if ($text.Contains($needle)) { Write-Host "ok    $needle" }
-            else { Write-Host "::error::$needle is missing from $($asar.FullName)"; $fail = 1 }
-          }
-          if ($fail -ne 0) { exit 1 }
+          node scripts/verify-package.js $asar.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:
