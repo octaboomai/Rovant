@@ -18,6 +18,7 @@ import { TemplatesContribution } from './templates/templates-contribution';
 import { RosDebugConfigContribution } from './ros-debug-config';
 import { O1BrandingContribution } from './rovant-branding';
 import { RovantUpdaterContribution } from './rovant-updater';
+import { LayoutRepairContribution } from './layout-repair';
 
 export default new ContainerModule(bind => {
     // Commands & menus — also FrontendApplicationContribution for onStart() auto-preview
@@ -33,6 +34,8 @@ export default new ContainerModule(bind => {
     bind(FrontendApplicationContribution).toService(O1BrandingContribution);
 
     // In-app self-update pill (no-ops outside Electron)
+    bind(LayoutRepairContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(LayoutRepairContribution);
     bind(RovantUpdaterContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(RovantUpdaterContribution);
 

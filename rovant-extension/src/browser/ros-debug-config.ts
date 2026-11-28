@@ -72,7 +72,7 @@ const ROS_LAUNCH_JSON = {
             // NOTE: F5 / Run uses the FIRST configuration. Keep a *launch* config
             // first so "Run" executes the current file instead of attaching to a
             // node that isn't there (which produced no output).
-            name:        'Python: Run current file',
+            name:        'Rovant: Run current file (Python)',
             type:        'python',
             request:     'launch',
             program:     '${file}',
@@ -83,7 +83,7 @@ const ROS_LAUNCH_JSON = {
             },
         },
         {
-            name:        'ROS 2: Attach to Python node',
+            name:        'Rovant: Attach to Python node (debugpy)',
             type:        'python',
             request:     'attach',
             connect:     { host: 'localhost', port: 5678 },
@@ -92,7 +92,7 @@ const ROS_LAUNCH_JSON = {
             // Launch node with: python -m debugpy --listen 5678 --wait-for-client your_node.py
         },
         {
-            name:    'ROS 2: Launch + debug Python node',
+            name:    'Rovant: Launch and debug Python node',
             type:    'python',
             request: 'launch',
             program: '${file}',

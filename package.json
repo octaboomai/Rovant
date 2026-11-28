@@ -35,6 +35,9 @@
     "ms-pyright.pyright": "https://open-vsx.org/api/ms-pyright/pyright/1.1.402/file/ms-pyright.pyright-1.1.402.vsix",
     "llvm-vs-code-extensions.vscode-clangd": "https://open-vsx.org/api/llvm-vs-code-extensions/vscode-clangd/0.6.0/file/llvm-vs-code-extensions.vscode-clangd-0.6.0.vsix"
   },
+  "theiaPluginsExcludeIds": [
+    "ms-python.vscode-python-envs"
+  ],
   "theiaExtensions": [
     {
       "frontend": "rovant-extension/lib/browser/index.js",

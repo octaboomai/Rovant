@@ -87,7 +87,7 @@ input:focus{outline:none;border-color:rgba(15,223,255,.5)}
 .db{padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.6}
 pre{white-space:pre-wrap;word-break:break-all}
 .k{color:#0fdfff}.v{color:#10c980}.s{color:#f59e0b}.b{color:#b794f4}
-.es{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#7a94a4;gap:8px}
+.es{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;color:#7a94a4;gap:10px;padding:26px 18px;overflow-y:auto}.gd{max-width:560px;width:100%;display:flex;flex-direction:column;gap:10px}.st{border:1px solid rgba(255,255,255,.08);border-radius:6px;background:#0d1620;padding:9px 11px}.sh{color:#c8d6e0;font-size:11.5px;font-weight:600;margin-bottom:5px}.sc{display:block;font-family:monospace;font-size:11px;color:#10c980;background:#060a0f;border-radius:4px;padding:6px 8px;white-space:pre-wrap;word-break:break-all;user-select:all}.sn{color:#7a94a4;font-size:10.5px;margin-top:5px;line-height:1.5}.warn{border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.06)}.cp{cursor:pointer;color:#0fdfff;font-size:10px;background:none;border:1px solid rgba(15,223,255,.3);border-radius:3px;padding:1px 6px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -100,13 +100,59 @@ pre{white-space:pre-wrap;word-break:break-all}
 <div class="sb"><div class="dot" id="dot"></div><span id="st">Not connected</span><span style="color:#7a94a4;margin-left:auto" id="tc"></span></div>
 <div class="body">
   <div class="list"><div class="lh" id="lh">Topics (0)</div><div id="li"></div></div>
-  <div class="dp" id="dp"><div class="es"><div style="font-size:32px;opacity:.3">📡</div><div>Connect to rosbridge to see live topics</div><div style="font-size:11px">Default: ws://localhost:9090 &mdash; clear the field to use it</div></div></div>
+  <div class="dp" id="dp"><div class="es" id="es"></div></div>
 </div>
 <script>
 var ros=null,topics={},active=null,sub=null,cnt={},lt={};
 var dot=document.getElementById('dot'),st=document.getElementById('st'),tc=document.getElementById('tc'),lh=document.getElementById('lh'),li=document.getElementById('li'),dp=document.getElementById('dp');
 
 function setS(cls,txt){dot.className='dot '+(cls||'');st.textContent=txt;}
+
+// Every command a user might need, in the environment that actually runs ROS.
+var WSL='wsl.exe bash -lc "source /opt/ros/humble/setup.bash 2>/dev/null; ';
+var SRC='source /opt/ros/humble/setup.bash && ';
+function step(n,title,cmd,note,warn){
+  return '<div class="st'+(warn?' warn':'')+'"><div class="sh">'+n+' — '+title+
+    (cmd?'<button class="cp" data-cmd="'+cmd.replace(/"/g,'&quot;')+'">copy</button>':'')+
+    '</div>'+(cmd?'<code class="sc">'+cmd.replace(/</g,'&lt;')+'</code>':'')+
+    (note?'<div class="sn">'+note+'</div>':'')+'</div>';
+}
+function showGuide(kind){
+  var es=document.getElementById('es'); if(!es) return;
+  var h='<div style="font-size:28px;opacity:.3">📡</div>';
+  if(kind==='qos'){
+    h+='<div style="color:#f59e0b;font-weight:600">Subscribed, but no messages arriving</div><div class="gd">'+
+       step('1','Check the publisher is alive','ros2 topic hz /your_topic','If this prints nothing, nothing is publishing — the panel is fine.')+
+       step('2','Compare QoS (the usual cause)','ros2 topic info /your_topic --verbose','A RELIABLE subscriber gets zero samples from a BEST_EFFORT publisher, with no error. Sensor drivers commonly publish BEST_EFFORT.')+
+       '</div>';
+  } else if(kind==='no-topics'){
+    h+='<div style="color:#f59e0b;font-weight:600">Connected to rosbridge, but no topics</div><div class="gd">'+
+       step('1','Reset the ROS 2 daemon first','ros2 daemon stop && ros2 daemon start','A stale daemon returns an empty topic list even when everything works. This is the one cause here that is not networking.')+
+       step('2','Confirm topics exist at all',SRC+'ros2 topic list','If this is also empty, ROS has no nodes running — the bridge is not the problem.')+
+       step('3','Check rosbridge is the source',SRC+'ros2 node list | grep rosbridge','If rosbridge is missing, the panel is reading a different ROS graph.')+
+       '</div>';
+  } else if(kind==='failed'){
+    h+='<div style="color:#ff6b6b;font-weight:600">rosbridge is not answering</div><div class="gd">'+
+       step('1','Is ROS running at all?',WSL+'ros2 topic list"','If this fails, ROS or WSL is the problem — fix that before the bridge.')+
+       step('2','Start rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave that terminal open. It listens on port 9090.')+
+       step('3','If it is running but still refused','', 'The Windows-to-WSL direction usually works because localhostForwarding is on by default. WSL-to-Windows needs the host IP instead of localhost.',true)+
+       '</div>';
+  } else {
+    h+='<div style="color:#c8d6e0;font-weight:600">No live topics yet</div>'+
+       '<div class="gd"><div class="sn" style="font-size:11.5px;color:#7a94a4">rosbridge is the WebSocket bridge between ROS 2 and this panel. It has to run inside the same environment as ROS — in WSL on Windows.</div>'+
+       step('1','Start ROS and rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave it running in a terminal.')+
+       step('2','Connect','', 'Press Connect above. Default ws://localhost:9090.')+
+       step('3','Nothing appears?','','Connect to rosbridge, then use the guidance that appears here — it distinguishes an unreachable bridge from an empty ROS graph.')+
+       '</div>';
+  }
+  es.innerHTML=h;
+  Array.prototype.forEach.call(es.querySelectorAll('.cp'),function(b){
+    b.onclick=function(){
+      try{ navigator.clipboard.writeText(b.getAttribute('data-cmd')); b.textContent='copied'; setTimeout(function(){b.textContent='copy';},1200); }catch(e){}
+    };
+  });
+}
+showGuide('idle');
 
 function renderList(){
   var names=Object.keys(topics).sort();
@@ -137,11 +183,15 @@ function renderMsg(n,t,msg){
   dp.innerHTML='<div class="dh"><span style="color:#0fdfff;font-family:monospace;font-size:11px">'+n+'</span><span style="color:#7a94a4;font-size:11px">'+t+'</span><span style="color:#7a94a4;font-size:11px;margin-left:auto">'+now+'</span></div><div class="db"><pre>'+colorize(msg)+'</pre></div>';
 }
 
+var qosTimer=null,gotMsg=false;
 function subscribe(n){
   if(sub){try{sub.unsubscribe();}catch(e){}}
-  active=n;renderList();if(!ros)return;
+  if(qosTimer){clearTimeout(qosTimer);qosTimer=null;}
+  active=n;gotMsg=false;renderList();if(!ros)return;
   var t=new ROSLIB.Topic({ros:ros,name:n,messageType:topics[n]||''});
-  sub=t;t.subscribe(function(m){renderMsg(n,topics[n],m);});
+  sub=t;t.subscribe(function(m){gotMsg=true;renderMsg(n,topics[n],m);});
+  // Subscribed but silent is ambiguous: dead publisher or QoS mismatch.
+  qosTimer=setTimeout(function(){ if(!gotMsg) showGuide('qos'); },6000);
 }
 
 function connect(){
@@ -165,10 +215,11 @@ function doConnect(url){
     var svc=new ROSLIB.Service({ros:ros,name:'/rosapi/topics',serviceType:'rosapi/Topics'});
     svc.callService(new ROSLIB.ServiceRequest({}),function(r){
       topics={};r.topics.forEach(function(t,i){topics[t]=r.types[i];});renderList();
-    },function(e){setS('err','Topics error: '+e);});
+      if(!r.topics.length) showGuide('no-topics');
+    },function(e){setS('err','Topics error: '+e);showGuide('no-topics');});
   });
-  ros.on('error',function(e){setS('err','Error: '+(e.message||e));});
-  ros.on('close',function(){setS('','Disconnected');document.getElementById('bc').style.display='';document.getElementById('bd').style.display='none';topics={};renderList();});
+  ros.on('error',function(e){setS('err','Error: '+(e.message||e));showGuide('failed');});
+  ros.on('close',function(){setS('','Disconnected');document.getElementById('bc').style.display='';document.getElementById('bd').style.display='none';topics={};renderList();showGuide('failed');});
 }
 
 document.getElementById('bc').onclick=connect;
