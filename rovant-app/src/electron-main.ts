@@ -117,7 +117,10 @@ function openBackendLog(): fs.WriteStream | undefined {
 
 // ── FIX #1: Spawn Theia backend and wait for it ───────────────────────────────
 async function startTheiaBackend(): Promise<void> {
-    const backendMain = path.join(__dirname, '..', 'backend', 'main.js');
+    // This file compiles to rovant-app/lib/electron-main.js, so the Theia backend
+    // bundle sits beside it at lib/backend/main.js. The previous '..' assumed the
+    // main lived one level deeper, which is why the packaged app never used it.
+    const backendMain = path.join(__dirname, 'backend', 'main.js');
     if (!fs.existsSync(backendMain)) {
         throw new Error(`Theia backend not found at ${backendMain}. Run: yarn build:prod`);
     }

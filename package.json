@@ -22,7 +22,7 @@
     "electron-updater": "^6.3.9",
     "electron": "42.8.1"
   },
-  "main": "rovant-app/lib/backend/electron-main.js",
+  "main": "rovant-app/lib/electron-main.js",
   "overrides": {
     "electron": "42.8.1"
   },

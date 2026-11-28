@@ -147,6 +147,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # ── Packaging guard ────────────────────────────────────────────────────────
+      # v0.2.5 shipped with rovant-app/lib/electron-main.js absent: nothing compiled
+      # rovant-app/src, so `main` resolved to Theia's generated file and every IPC
+      # handler, the preload bridge, the splash and the updater were missing from the
+      # package while present in the source. This fails the build if that recurs.
+      - name: Verify the package uses Rovant's main process
+        run: |
+          ASAR=$(find dist -name app.asar -print -quit)
+          if [ -z "$ASAR" ]; then echo "::error::no app.asar produced"; exit 1; fi
+          fail=0
+          for needle in "rovant-app/lib/electron-main.js" "rovant-app/lib/preload.js" \
+                        "Rovant:get-platform" "rovant:update:get-state"; do
+            if grep -qa "$needle" "$ASAR"; then
+              echo "ok    $needle"
+            else
+              echo "::error::$needle is missing from $ASAR"; fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ] || exit 1
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-builds
@@ -261,6 +281,20 @@ jobs:
           node node_modules/electron-builder/cli.js --win nsis --publish never
         env:
           DEBUG: electron-builder
+
+      - name: Verify the package uses Rovant's main process
+        shell: pwsh
+        run: |
+          $asar = Get-ChildItem -Path dist -Recurse -Filter app.asar | Select-Object -First 1
+          if (-not $asar) { Write-Error "no app.asar produced"; exit 1 }
+          $bytes = [System.IO.File]::ReadAllBytes($asar.FullName)
+          $text  = [System.Text.Encoding]::Latin1.GetString($bytes)
+          $fail = 0
+          foreach ($needle in @("rovant-app/lib/electron-main.js","rovant-app/lib/preload.js","Rovant:get-platform","rovant:update:get-state")) {
+            if ($text.Contains($needle)) { Write-Host "ok    $needle" }
+            else { Write-Host "::error::$needle is missing from $($asar.FullName)"; $fail = 1 }
+          }
+          if ($fail -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:

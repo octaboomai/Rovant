@@ -2,10 +2,10 @@
   "name": "rovant-app",
   "version": "0.2.5",
   "private": true,
-  "main": "lib/backend/electron-main.js",
+  "main": "lib/electron-main.js",
   "scripts": {
-    "build": "theia build --mode development 2>&1",
-    "build:prod": "theia build 2>&1",
+    "build": "theia build --mode development && tsc -p tsconfig.json",
+    "build:prod": "theia build && tsc -p tsconfig.json",
     "start": "electron .",
     "clean": "theia clean"
   },
