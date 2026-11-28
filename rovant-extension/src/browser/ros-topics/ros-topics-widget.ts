@@ -96,6 +96,7 @@ pre{white-space:pre-wrap;word-break:break-all}
   <input id="url" value="${this.rosbridgeUrl}" placeholder="ws://localhost:9090" spellcheck="false" autocomplete="off"/>
   <button class="btn" id="bc">Connect</button>
   <button class="btn d" id="bd" style="display:none">Disconnect</button>
+  <button class="btn" id="bs" title="Render sample drone telemetry with no ROS installed">Simulate</button>
 </div>
 <div class="sb"><div class="dot" id="dot"></div><span id="st">Not connected</span><span style="color:#7a94a4;margin-left:auto" id="tc"></span></div>
 <div class="body">
@@ -130,18 +131,22 @@ function showGuide(kind){
        step('1','Reset the ROS 2 daemon first','ros2 daemon stop && ros2 daemon start','A stale daemon returns an empty topic list even when everything works. This is the one cause here that is not networking.')+
        step('2','Confirm topics exist at all',SRC+'ros2 topic list','If this is also empty, ROS has no nodes running — the bridge is not the problem.')+
        step('3','Check rosbridge is the source',SRC+'ros2 node list | grep rosbridge','If rosbridge is missing, the panel is reading a different ROS graph.')+
+       step('4','Discovery or delivery?',SRC+'ros2 topic info /your_topic --verbose','Remote publisher missing means discovery failed. Publisher present but no samples means delivery failed — almost always a QoS mismatch.')+
        '</div>';
   } else if(kind==='failed'){
     h+='<div style="color:#ff6b6b;font-weight:600">rosbridge is not answering</div><div class="gd">'+
        step('1','Is ROS running at all?',WSL+'ros2 topic list"','If this fails, ROS or WSL is the problem — fix that before the bridge.')+
        step('2','Start rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave that terminal open. It listens on port 9090.')+
-       step('3','If it is running but still refused','', 'The Windows-to-WSL direction usually works because localhostForwarding is on by default. WSL-to-Windows needs the host IP instead of localhost.',true)+
+       step('3','Direction matters','', 'Windows to WSL over localhost usually works because localhostForwarding is on by default. WSL to Windows is the direction that needs the host IP instead of localhost. They fail differently — test each one.',true)+
+       step('4','Check ROS_DOMAIN_ID matches',SRC+'echo $ROS_DOMAIN_ID','Both sides must use the same domain. Empty means 0 on both; a mismatch means two ROS graphs that cannot see each other.',false)+
+       step('5','Hyper-V firewall (Windows)','Get-NetFirewallHyperVVMSetting -Name \'{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}\'','A blocked multicast port looks exactly like a broken bridge. Add a rule for the traffic you need — do not disable the firewall.',true)+
        '</div>';
   } else {
     h+='<div style="color:#c8d6e0;font-weight:600">No live topics yet</div>'+
        '<div class="gd"><div class="sn" style="font-size:11.5px;color:#7a94a4">rosbridge is the WebSocket bridge between ROS 2 and this panel. It has to run inside the same environment as ROS — in WSL on Windows.</div>'+
        step('1','Start ROS and rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave it running in a terminal.')+
        step('2','Connect','', 'Press Connect above. Default ws://localhost:9090.')+
+       step('0','No ROS installed yet?','', 'Press Simulate. It renders sample drone telemetry in this panel with no ROS, no WSL and no rosbridge — enough to see what the panel does.')+
        step('3','Nothing appears?','','Connect to rosbridge, then use the guidance that appears here — it distinguishes an unreachable bridge from an empty ROS graph.')+
        '</div>';
   }
@@ -187,11 +192,57 @@ var qosTimer=null,gotMsg=false;
 function subscribe(n){
   if(sub){try{sub.unsubscribe();}catch(e){}}
   if(qosTimer){clearTimeout(qosTimer);qosTimer=null;}
-  active=n;gotMsg=false;renderList();if(!ros)return;
+  active=n;gotMsg=false;renderList();
+  if(simulated){
+    if(simTimer){clearInterval(simTimer);simTimer=null;}
+    renderMsg(n,topics[n],simMsg(n));
+    simTimer=setInterval(function(){renderMsg(n,topics[n],simMsg(n));},200);
+    return;
+  }
+  if(!ros)return;
   var t=new ROSLIB.Topic({ros:ros,name:n,messageType:topics[n]||''});
   sub=t;t.subscribe(function(m){gotMsg=true;renderMsg(n,topics[n],m);});
   // Subscribed but silent is ambiguous: dead publisher or QoS mismatch.
   qosTimer=setTimeout(function(){ if(!gotMsg) showGuide('qos'); },6000);
+}
+
+// ── Simulated drone mode ────────────────────────────────────────────────────
+// The product's value is seeing a topic render data. Requiring WSL + ROS 2 +
+// rosbridge before that moment costs three of the five setup steps, and is
+// where users leave. This publishes plausible telemetry from the frontend
+// alone, so the panel demonstrates itself on a machine with no ROS at all.
+var simulated=false, simTimer=null, simT=0;
+var SIM_TOPICS={
+  '/cmd_vel':'geometry_msgs/msg/Twist',
+  '/mavros/imu/data':'sensor_msgs/msg/Imu',
+  '/mavros/battery':'sensor_msgs/msg/BatteryState',
+  '/mavros/state':'mavros_msgs/msg/State',
+  '/tf':'tf2_msgs/msg/TFMessage'
+};
+function simMsg(n){
+  simT+=0.2;
+  var s=Math.sin(simT);
+  if(n==='/cmd_vel') return {linear:{x:0.5,y:0,z:0},angular:{x:0,y:0,z:0.12*s}};
+  if(n==='/mavros/imu/data') return {orientation:{x:0,y:0,z:0.7*s,w:0.71},
+      angular_velocity:{x:0.01*s,y:0.002,z:0.001},
+      linear_acceleration:{x:0.03,y:-0.01,z:9.79}};
+  if(n==='/mavros/battery') return {voltage:12.4,percentage:0.87-simT*0.0001,current:-4.2,temperature:31.5};
+  if(n==='/mavros/state') return {connected:true,armed:true,mode:'OFFBOARD',system_status:4};
+  return {transforms:[{frame_id:'map',child_frame_id:'base_link'}]};
+}
+function startSim(){
+  simulated=true;
+  if(ros){try{ros.close();}catch(e){}ros=null;}
+  document.getElementById('bc').style.display='';
+  document.getElementById('bd').style.display='none';
+  topics={};Object.keys(SIM_TOPICS).forEach(function(k){topics[k]=SIM_TOPICS[k];});
+  setS('ok','Simulated — no ROS required');
+  renderList();
+  subscribe('/cmd_vel');
+}
+function stopSim(){
+  simulated=false;
+  if(simTimer){clearInterval(simTimer);simTimer=null;}
 }
 
 function connect(){
@@ -207,6 +258,7 @@ function connect(){
 }
 
 function doConnect(url){
+  stopSim();
   ros=new ROSLIB.Ros({url:url});
   ros.on('connection',function(){
     setS('ok','Connected — '+url);
@@ -222,6 +274,7 @@ function doConnect(url){
   ros.on('close',function(){setS('','Disconnected');document.getElementById('bc').style.display='';document.getElementById('bd').style.display='none';topics={};renderList();showGuide('failed');});
 }
 
+document.getElementById('bs').onclick=startSim;
 document.getElementById('bc').onclick=connect;
 document.getElementById('bd').onclick=function(){if(ros)ros.close();};
 </script>

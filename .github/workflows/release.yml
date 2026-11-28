@@ -51,7 +51,7 @@ jobs:
       - name: Bundle pyright (offline npm package)
         run: |
           mkdir -p resources/pyright
-          cd resources/pyright && npm init -y && npm install pyright --no-save
+          cd resources/pyright && npm init -y && npm install pyright@1.1.414 --no-save
           echo '{"name":"pyright-bundle","version":"1.0.0"}' > package.json
 
       - name: Bundle vendor JS (offline Three.js + roslibjs)
@@ -209,7 +209,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path resources/pyright
           cd resources/pyright
           npm init -y
-          npm install pyright --no-save
+          npm install pyright@1.1.414 --no-save
           '{"name":"pyright-bundle","version":"1.0.0"}' | Out-File package.json
 
       - name: Bundle vendor JS

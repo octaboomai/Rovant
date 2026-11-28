@@ -19,6 +19,7 @@ module.exports = {
         "rovant-extension/package.json",
         "node_modules/**/*",
         "resources/**/*",
+        "!**/*.d.ts.map",
         "!**/node_modules/.cache/**/*",
         "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,test,tests}",
         "!**/{test,tests,__tests__,spec,specs}/**/*",

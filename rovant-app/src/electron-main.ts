@@ -211,15 +211,21 @@ async function startTheiaBackend(): Promise<void> {
 
 // ── First-run Python package setup ────────────────────────────────────────────
 async function firstRunSetup(): Promise<void> {
+    retireBrokenPlugins();
+
     // Create workspace dir
     const ws = defaultWorkspace();
     if (!fs.existsSync(ws)) fs.mkdirSync(ws, { recursive: true });
 
-    // Check if already done
+    // A package list, not a boolean. The old flag recorded only "done", so any
+    // profile that ran a build before debugpy was added would skip this forever
+    // and still report "Timed out waiting for launcher to connect".
+    const required = 'pymavlink pyulog numpy debugpy';
+
     try {
         const flag = JSON.parse(fs.readFileSync(SETUP_FLAG, 'utf8'));
-        if (flag.pythonPackages) return;
-    } catch {}
+        if (flag.pythonPackages && flag.packages === required) return;
+    } catch { /* first run */ }
 
     // Try to install Python packages silently in background
     const pip = process.platform === 'win32' ? 'pip' : 'pip3';
@@ -227,7 +233,7 @@ async function firstRunSetup(): Promise<void> {
     // Without it `python -m debugpy.adapter` exits immediately and Theia
     // waits out its full timeout before reporting "Timed out waiting for
     // launcher to connect".
-    const pkgs = 'pymavlink pyulog numpy debugpy';
+    const pkgs = required;
     try {
         await safeExec(`${pip} install ${pkgs} --break-system-packages -q 2>&1`, { timeout: 90_000 });
     } catch {
@@ -239,7 +245,46 @@ async function firstRunSetup(): Promise<void> {
     }
 
     // Mark done regardless — don't block startup on pip failure
-    fs.writeFileSync(SETUP_FLAG, JSON.stringify({ pythonPackages: true, ts: Date.now() }));
+    fs.writeFileSync(SETUP_FLAG, JSON.stringify({ pythonPackages: true, packages: required, ts: Date.now() }));
+}
+
+// ── Retire plugins that earlier builds deployed and this build no longer ships ──
+/**
+ * ms-python.vscode-python-envs arrived via a stale `theiaPlugins` entry in an
+ * earlier build. It does not work against Theia 1.76: its `configure` request
+ * never resolves, so every startup waited 30s and logged
+ *
+ *   Request 'configure' timed out after 30000ms
+ *
+ * and its debug configuration produced "& was unexpected at this time" in cmd.
+ * Removing it from the build does not remove the copy already deployed into the
+ * profile, so move it out of the scan path once. Moved, not deleted — this is
+ * the user's profile and a mistake here should be recoverable.
+ */
+function retireBrokenPlugins(): void {
+    const deployed = path.join(os.homedir(), '.theia', 'deployedPlugins');
+    if (!fs.existsSync(deployed)) return;
+
+    const retired = path.join(app.getPath('userData'), 'retired-plugins');
+    const stale = ['ms-python.vscode-python-envs'];
+
+    let entries: string[] = [];
+    try {
+        entries = fs.readdirSync(deployed);
+    } catch {
+        return;
+    }
+
+    for (const entry of entries) {
+        if (!stale.some(prefix => entry.startsWith(prefix))) continue;
+        try {
+            fs.mkdirSync(retired, { recursive: true });
+            fs.renameSync(path.join(deployed, entry), path.join(retired, entry));
+            console.info(`[Rovant] retired incompatible plugin ${entry}`);
+        } catch (err) {
+            console.warn(`[Rovant] could not retire ${entry}`, err);
+        }
+    }
 }
 
 // ── Main window ───────────────────────────────────────────────────────────────
