@@ -57,7 +57,7 @@ footer a{color:var(--fg2)}
 
 <div class="page">
 <h1>Privacy Policy</h1>
-<div class="meta">Last updated: 27 November 2026 · GDPR + DPDPA (India) compliant</div>
+<div class="meta">Last updated: 29 November 2026 · GDPR + DPDPA (India) compliant</div>
 
 <div class="highlight">
 <strong>Short version:</strong> We collect nothing by default. Your workspace stays on your machine. If you opt in to telemetry, it's anonymous and minimal. We will never sell your data.
@@ -127,12 +127,13 @@ footer a{color:var(--fg2)}
 <li><strong>Open VSX:</strong> extension marketplace operated by the Eclipse Foundation. Subject to their <a href="https://www.eclipse.org/legal/privacy.php" target="_blank">privacy policy</a>.</li>
 <li><strong>cdnjs (Cloudflare):</strong> used to load Three.js for URDF preview. Cloudflare may log the request IP. The library is cached locally after the first load.</li>
 <li><strong>Google Tag Manager (container GTM-N4F7553V) and Google Analytics 4 (measurement ID G-4D0XKQTCTE):</strong> loaded on this website only. They record which pages are visited, roughly where the visitor came from, and basic device and browser information. Neither is loaded inside the Rovant application.</li>
+<li><strong>Optional usage log inside the Rovant application:</strong> off unless you turn it on, from <em>ROS 2 &rarr; Toggle Anonymous Usage Logging</em>. When enabled it records four coarse events &mdash; application opened, ROS detected, rosbridge connected, data rendered &mdash; as a line in <code>~/.rovant/telemetry.jsonl</code> on your own computer. It is never transmitted anywhere. There are no identifiers, no message contents and no file paths. You can read the file, delete it, or switch logging off at any time.</li>
 </ul>
 <p>This website uses Google Analytics to understand which pages are useful. It sets cookies and reports to Google, which may associate the visit with a Google account if you are signed in. You can block it without affecting the site by enabling any content or tracking blocker, or by using your browser's private mode.</p>
-<p>We do not use advertising trackers, and the Rovant application itself contains no analytics, no telemetry and no third-party SDKs.</p>
+<p>We do not use advertising trackers. Apart from the optional local usage log described above, the Rovant application contains no analytics, no telemetry and no third-party SDKs. That log is off by default and stays on your machine even when it is on.</p>
 
 <h2>9. Security</h2>
-<p>Because we store minimal data by design, our attack surface is small. Any telemetry data we receive is transmitted over HTTPS and stored encrypted at rest. We conduct periodic security reviews. If you discover a vulnerability, report it to <a href="mailto:security@rovant.dev">security@rovant.dev</a>.</p>
+<p>Because we store minimal data by design, our attack surface is small. We receive no telemetry from the application; the optional usage log stays on your machine. Data you choose to send us is transmitted over HTTPS and stored encrypted at rest. We conduct periodic security reviews. If you discover a vulnerability, report it to <a href="mailto:security@rovant.dev">security@rovant.dev</a>.</p>
 
 <h2>10. Changes to this policy</h2>
 <p>We may update this Privacy Policy. Material changes will be communicated in the application and on this website. For minor changes, the "Last updated" date at the top of this page will change. Continued use after an update constitutes acceptance.</p>
