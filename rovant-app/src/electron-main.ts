@@ -13,7 +13,44 @@ import {
     app, BrowserWindow, dialog, Menu, nativeTheme,
     shell, Tray, nativeImage, ipcMain
 } from 'electron';
-import { autoUpdater } from 'electron-updater';  // FIX #2: not electron built-in
+// electron-updater is not an Electron builtin and is not bundled into this file
+// — it is vendored under resources/updater (see electron-builder.js). A static
+// import made a missing copy fatal: the packaged app died on startup with
+// "Cannot find module 'electron-updater'" before the window ever opened.
+// Resolve it defensively: prefer the vendored copy, fall back to a normal
+// require in development, and disable the updater rather than crash if neither
+// is present.
+type AutoUpdaterLike = {
+    autoDownload: boolean;
+    autoInstallOnAppQuit: boolean;
+    logger: unknown;
+    on(event: string, cb: (...args: any[]) => void): void;
+    checkForUpdates(): Promise<unknown>;
+    downloadUpdate(): Promise<unknown>;
+    quitAndInstall(immediate?: boolean, restart?: boolean): void;
+    setFeedURL?(options: { provider: string; url: string }): void;
+};
+
+function loadAutoUpdater(): AutoUpdaterLike | undefined {
+    const candidates = [
+        path.join(process.resourcesPath || '', 'updater', 'node_modules', 'electron-updater'),
+        'electron-updater',
+    ];
+    for (const candidate of candidates) {
+        try {
+            const mod = require(candidate) as { autoUpdater?: AutoUpdaterLike };
+            if (mod?.autoUpdater) {
+                return mod.autoUpdater;
+            }
+        } catch {
+            // try the next candidate
+        }
+    }
+    console.warn('[Rovant] electron-updater not found — in-app updates are disabled');
+    return undefined;
+}
+
+const autoUpdater = loadAutoUpdater();
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -365,7 +402,7 @@ function setupMenu(): void {
             label: APP_NAME,
             submenu: [
                 { label: 'About Rovant',          click: showAbout },
-                { label: 'Check for Updates…',    click: () => autoUpdater.checkForUpdates() },
+                { label: 'Check for Updates…',    click: () => { void autoUpdater?.checkForUpdates(); } },
                 { type: 'separator' },
                 { label: 'Preferences',           accelerator: 'CmdOrCtrl+,', click: openPreferences },
                 { type: 'separator' },
@@ -483,6 +520,13 @@ function setupAutoUpdater(): void {
     }
 
     try {
+        if (!autoUpdater) {
+            // Already logged by loadAutoUpdater. Report it through the same state
+            // machine so the UI can say why updates are unavailable.
+            setUpdateState({ status: 'unsupported', error: 'Updater component is missing from this build.' });
+            return;
+        }
+
         autoUpdater.setFeedURL({
             provider: 'github',
             owner:    'octaboomai',
@@ -527,7 +571,7 @@ function setupAutoUpdater(): void {
 
         ipcMain.handle('rovant:update:check', async () => {
             if (isDev) return updateState;
-            try { await autoUpdater.checkForUpdates(); }
+            try { await autoUpdater?.checkForUpdates(); }
             catch (err) { setUpdateState({ status: 'error', error: String((err as Error)?.message ?? err) }); }
             return updateState;
         });
@@ -536,7 +580,7 @@ function setupAutoUpdater(): void {
             if (updateState.status !== 'downloaded') return false;
             isQuitting = true;
             // (isSilent = false, isForceRunAfter = true) — install, then relaunch.
-            setImmediate(() => autoUpdater.quitAndInstall(false, true));
+            setImmediate(() => autoUpdater?.quitAndInstall(false, true));
             return true;
         });
 
@@ -555,9 +599,9 @@ function setupAutoUpdater(): void {
                     error: 'This .deb install is updated through apt, not in-app.',
                 });
             } else {
-                autoUpdater.checkForUpdates().catch(() => { /* handled by the error listener */ });
+                autoUpdater?.checkForUpdates().catch(() => { /* handled by the error listener */ });
                 setInterval(
-                    () => autoUpdater.checkForUpdates().catch(() => { /* handled by the error listener */ }),
+                    () => autoUpdater?.checkForUpdates().catch(() => { /* handled by the error listener */ }),
                     4 * 60 * 60 * 1000,
                 );
             }

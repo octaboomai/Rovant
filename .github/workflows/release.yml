@@ -54,6 +54,15 @@ jobs:
           cd resources/pyright && npm init -y && npm install pyright@1.1.414 --no-save
           echo '{"name":"pyright-bundle","version":"1.0.0"}' > package.json
 
+      - name: Bundle electron-updater (vendored)
+        run: |
+          mkdir -p resources/updater
+          cd resources/updater
+          npm init -y >/dev/null
+          npm install electron-updater@6.3.9 --no-save --no-audit --no-fund
+          echo '{"name":"rovant-updater-bundle","version":"1.0.0"}' > package.json
+          test -f node_modules/electron-updater/package.json
+
       - name: Bundle vendor JS (offline Three.js + roslibjs)
         run: |
           mkdir -p resources/vendor
@@ -209,6 +218,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path resources/vendor
           Invoke-WebRequest "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" -OutFile resources/vendor/three.min.js -UseBasicParsing
           Invoke-WebRequest "https://cdnjs.cloudflare.com/ajax/libs/roslibjs/1.3.0/roslib.min.js" -OutFile resources/vendor/roslib.min.js -UseBasicParsing
+
+      - name: Bundle electron-updater (vendored)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path resources/updater | Out-Null
+          Set-Location resources/updater
+          npm init -y | Out-Null
+          npm install electron-updater@6.3.9 --no-save --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "electron-updater install failed" }
+          '{"name":"rovant-updater-bundle","version":"1.0.0"}' | Out-File -Encoding utf8 package.json
+          if (-not (Test-Path node_modules/electron-updater/package.json)) { throw "electron-updater not vendored" }
 
       - name: Prefetch Electron binary (retrying)
         shell: bash

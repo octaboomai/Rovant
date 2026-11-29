@@ -26,5 +26,14 @@ for (const s of ['Rovant:get-platform', 'rovant:update:get-state']) {
     if (text.includes(s)) console.log('ok    ' + s);
     else { console.log('::error::' + s + ' is missing from the package'); fail = 1; }
 }
+
+// Runtime modules the main process requires. These are NOT bundled into the
+// asar, so a missing vendored copy only shows up as a crash on first launch —
+// which is exactly how "Cannot find module 'electron-updater'" reached a user.
+const resources = require('path').dirname(file);
+for (const rel of ['updater/node_modules/electron-updater/package.json']) {
+    if (fs.existsSync(require('path').join(resources, rel))) console.log('ok    resources/' + rel);
+    else { console.log('::error::resources/' + rel + ' is missing from the package'); fail = 1; }
+}
 console.log('files in package: ' + paths.length);
 process.exit(fail);
