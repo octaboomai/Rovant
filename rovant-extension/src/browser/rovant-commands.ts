@@ -271,6 +271,8 @@ export class O1MenuContribution implements MenuContribution {
         registry.registerMenuAction(O1Menus.ROS_MENU, { commandId: O1Commands.OPEN_ROS_TOPICS.id,      order: '4' });
         registry.registerMenuAction(O1Menus.ROS_MENU, { commandId: O1Commands.PREVIEW_URDF_CURRENT.id, order: '5' });
         registry.registerMenuAction(O1Menus.ROS_MENU, { commandId: 'rovant.runCurrentFile',            order: '6' });
+        // Opt-in usage logging lives in the menu, not buried in preferences.
+        registry.registerMenuAction(O1Menus.ROS_MENU, { commandId: 'rovant.telemetry.toggle', order: '9' });
         // #3 — also under the Run menu. Theia does not expose a RUN constant in
         // CommonMenus, so use the menu id directly; harmless if it is not present.
         registry.registerMenuAction(['3_run'], { commandId: 'rovant.runCurrentFile', order: '0' });

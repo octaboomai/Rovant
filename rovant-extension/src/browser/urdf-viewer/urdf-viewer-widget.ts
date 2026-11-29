@@ -1,5 +1,6 @@
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { backendRoute } from '../backend-url';
+import { reportTelemetry } from '../telemetry';
 import { BaseWidget, Message } from '@theia/core/lib/browser/widgets/widget';
 import { StatefulWidget } from '@theia/core/lib/browser/shell/shell-layout-restorer';
 import { MessageService } from '@theia/core/lib/common/message-service';
@@ -57,7 +58,49 @@ export class UrdfViewerWidget extends BaseWidget implements StatefulWidget {
         this.urdfContent = content;
         this.currentFile = filename;
         this.title.label = `URDF: ${filename}`;
-        this.sendUrdf();
+        void this.prefetchMeshes(content).finally(() => {
+            this.sendUrdf();
+            reportTelemetry('urdf_rendered');
+        });
+    }
+
+    /**
+     * Resolve and fetch every mesh the URDF references, then hand the bytes to
+     * the renderer.
+     *
+     * The iframe cannot do this itself: a relative fetch inside it resolves
+     * against the document base, which in the packaged app is a file:// path.
+     * The parent knows the real backend URL, so it does the work and posts the
+     * buffers in.
+     *
+     * Done before the URDF is sent, so the first render already has its meshes
+     * rather than re-rendering once per mesh.
+     */
+    private async prefetchMeshes(content: string): Promise<void> {
+        const uris = new Set<string>();
+        const re = /<mesh\b[^>]*?filename\s*=\s*"([^"]+)"/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(content)) !== null) {
+            uris.add(m[1]);
+        }
+        if (!uris.size) {
+            return;
+        }
+
+        for (const uri of uris) {
+            try {
+                const res = await fetch(await backendRoute(`/rovant/mesh?uri=${encodeURIComponent(uri)}`));
+                if (!res.ok) {
+                    const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` })) as { error?: string };
+                    this.iframe?.contentWindow?.postMessage({ type: 'mesh-missing', uri, reason: body.error ?? 'not found' }, '*');
+                    continue;
+                }
+                const buffer = await res.arrayBuffer();
+                this.iframe?.contentWindow?.postMessage({ type: 'mesh-data', uri, buffer }, '*');
+            } catch {
+                this.iframe?.contentWindow?.postMessage({ type: 'mesh-missing', uri, reason: 'backend unreachable' }, '*');
+            }
+        }
     }
 
     /**
@@ -86,7 +129,9 @@ export class UrdfViewerWidget extends BaseWidget implements StatefulWidget {
 
             const urdfXml = await res.text();
             this.urdfContent = urdfXml;
+            await this.prefetchMeshes(urdfXml);
             this.sendUrdf();
+            reportTelemetry('urdf_rendered');
         } catch (e: any) {
             this.messageService.warn(
                 `xacro expansion failed: ${e.message}. ` +
@@ -214,15 +259,65 @@ function parseURDF(xml,isXacro){
   }catch(e){parent.postMessage({type:'urdf-error',message:e.message},'*');return null;}
 }
 
+var lastUrdf=null;  // last parsed robot, so a late mesh can trigger a rebuild
+var MESHES={};   // uri -> THREE.BufferGeometry, filled by mesh-data messages
+var MESHNOTE={};  // uri -> reason it could not be loaded
+
+// Minimal STL reader (binary and ASCII). Deliberately dependency-free: the
+// bundled Three.js has no STLLoader, and adding another CDN script to the
+// viewer for one format is a poor trade.
+function parseSTL(buf){
+  var dv=new DataView(buf);
+  var head='';
+  var n=Math.min(80,buf.byteLength);
+  for(var i=0;i<n;i++) head+=String.fromCharCode(dv.getUint8(i));
+  var ascii=head.trim().toLowerCase().indexOf('solid')===0 && head.indexOf('facet')>-1;
+  var pos=[];
+  if(ascii){
+    var text=new TextDecoder().decode(buf);
+    var re=/vertex\s+(-?[\d.eE+]+)\s+(-?[\d.eE+]+)\s+(-?[\d.eE+]+)/g,m;
+    while((m=re.exec(text))){ pos.push(+m[1],+m[2],+m[3]); }
+  }else{
+    var count=dv.getUint32(80,true);
+    var off=84;
+    for(var t=0;t<count;t++){
+      for(var v=0;v<3;v++){
+        pos.push(dv.getFloat32(off,true),dv.getFloat32(off+4,true),dv.getFloat32(off+8,true));
+        off+=12;
+      }
+      off+=2;
+    }
+  }
+  if(!pos.length) return null;
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.computeVertexNormals();
+  return g;
+}
+
 function geom(el){
-  var b=el.querySelector('box'),cy=el.querySelector('cylinder'),s=el.querySelector('sphere');
+  var b=el.querySelector('box'),cy=el.querySelector('cylinder'),s=el.querySelector('sphere'),me=el.querySelector('mesh');
   if(b){var sz=(b.getAttribute('size')||'.1 .1 .1').split(' ').map(Number);return new THREE.BoxGeometry(sz[0]||.1,sz[1]||.1,sz[2]||.1);}
   if(cy){return new THREE.CylinderGeometry(+cy.getAttribute('radius')||.05,+cy.getAttribute('radius')||.05,+cy.getAttribute('length')||.2,16);}
   if(s){return new THREE.SphereGeometry(+s.getAttribute('radius')||.05,16,16);}
+  if(me){
+    var uri=(me.getAttribute('filename')||'').trim();
+    if(MESHES[uri]) return MESHES[uri];
+    // Not loaded yet, or a format we cannot read — fall back to the marker
+    // sphere rather than a blank viewport, and say why in the status bar.
+    if(MESHNOTE[uri]) setNote('Mesh not rendered: '+MESHNOTE[uri]);
+    return new THREE.SphereGeometry(.03,8,8);
+  }
   return new THREE.SphereGeometry(.03,8,8);
 }
 
+function setNote(t){
+  var el=document.getElementById('file-label');
+  if(el) el.textContent=t;
+}
+
 function buildRobot(p,isXacro){
+  lastUrdf={p:p,x:isXacro};
   if(root)scene.remove(root);
   root=new THREE.Group();root.name=p.name;
   var map={};var ci=0;
@@ -259,6 +354,20 @@ window.addEventListener('message',function(e){
     document.getElementById('drop').classList.add('hidden');
     document.getElementById('st').textContent='Expanding xacro…';
     document.getElementById('file-label').textContent=e.data.filename||'xacro';
+  }
+  if(e.data && e.data.type==='mesh-missing'){
+    MESHNOTE[e.data.uri]=e.data.reason||'not found';
+  }
+  if(e.data && e.data.type==='mesh-data'){
+    try{
+      if(/[.](stl)$/i.test(e.data.uri)){
+        var g=parseSTL(e.data.buffer);
+        if(g){ MESHES[e.data.uri]=g; lastUrdf && buildRobot(lastUrdf.p,lastUrdf.x); }
+        else { MESHNOTE[e.data.uri]='the STL file had no triangles'; }
+      }else{
+        MESHNOTE[e.data.uri]='only STL is supported so far ('+e.data.uri.split('.').pop()+')';
+      }
+    }catch(err){ MESHNOTE[e.data.uri]='could not parse it'; }
     return;
   }
   if(e.data.type==='load-urdf'){

@@ -92,6 +92,17 @@ const ROS_LAUNCH_JSON = {
             // Launch node with: python -m debugpy --listen 5678 --wait-for-client your_node.py
         },
         {
+            // Served by CppDebugAdapterContribution (lldb-dap). Build first with the
+            // Colcon/CMake task, then run this against the produced binary.
+            name:       'Rovant: Debug C/C++ binary (lldb-dap)',
+            type:       'cppdbg',
+            request:    'launch',
+            program:    '${workspaceFolder}/build/${workspaceFolderBasename}/${workspaceFolderBasename}',
+            args:       [],
+            cwd:        '${workspaceFolder}',
+            stopOnEntry: false,
+        },
+        {
             name:    'Rovant: Launch and debug Python node',
             type:    'python',
             request: 'launch',

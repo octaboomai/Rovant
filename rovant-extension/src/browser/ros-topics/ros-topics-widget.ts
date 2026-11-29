@@ -109,6 +109,12 @@ var dot=document.getElementById('dot'),st=document.getElementById('st'),tc=docum
 
 function setS(cls,txt){dot.className='dot '+(cls||'');st.textContent=txt;}
 
+// Funnel milestone. The panel lives in an iframe, so the event is raised on
+// the parent window where the telemetry contribution listens.
+function funnel(ev){
+  try{ window.parent.dispatchEvent(new CustomEvent('rovant:telemetry',{detail:{event:ev}})); }catch(e){}
+}
+
 // Every command a user might need, in the environment that actually runs ROS.
 var WSL='wsl.exe bash -lc "source /opt/ros/humble/setup.bash 2>/dev/null; ';
 var SRC='source /opt/ros/humble/setup.bash && ';
@@ -144,10 +150,10 @@ function showGuide(kind){
   } else {
     h+='<div style="color:#c8d6e0;font-weight:600">No live topics yet</div>'+
        '<div class="gd"><div class="sn" style="font-size:11.5px;color:#7a94a4">rosbridge is the WebSocket bridge between ROS 2 and this panel. It has to run inside the same environment as ROS — in WSL on Windows.</div>'+
-       step('1','Start ROS and rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave it running in a terminal.')+
-       step('2','Connect','', 'Press Connect above. Default ws://localhost:9090.')+
-       step('0','No ROS installed yet?','', 'Press Simulate. It renders sample drone telemetry in this panel with no ROS, no WSL and no rosbridge — enough to see what the panel does.')+
-       step('3','Nothing appears?','','Connect to rosbridge, then use the guidance that appears here — it distinguishes an unreachable bridge from an empty ROS graph.')+
+       step('1','No ROS installed? Press Simulate','', 'It renders sample drone telemetry in this panel with no ROS, no WSL and no rosbridge — enough to see what the panel does.')+
+       step('2','Otherwise start ROS and rosbridge',WSL+'ros2 run rosbridge_server rosbridge_websocket"','Leave it running in a terminal.')+
+       step('3','Then press Connect','', 'Default ws://localhost:9090.')+
+       step('4','Nothing appears?','','Use the guidance that appears here — it distinguishes an unreachable bridge from an empty ROS graph, and a discovery failure from a delivery failure.')+
        '</div>';
   }
   es.innerHTML=h;
@@ -184,6 +190,7 @@ function colorize(o,i){
 
 function renderMsg(n,t,msg){
   cnt[n]=(cnt[n]||0)+1;if(!lt[n])lt[n]=Date.now();
+  funnel('topic_rendered');
   var now=new Date().toISOString().substring(11,23);
   dp.innerHTML='<div class="dh"><span style="color:#0fdfff;font-family:monospace;font-size:11px">'+n+'</span><span style="color:#7a94a4;font-size:11px">'+t+'</span><span style="color:#7a94a4;font-size:11px;margin-left:auto">'+now+'</span></div><div class="db"><pre>'+colorize(msg)+'</pre></div>';
 }
@@ -262,6 +269,7 @@ function doConnect(url){
   ros=new ROSLIB.Ros({url:url});
   ros.on('connection',function(){
     setS('ok','Connected — '+url);
+    funnel('rosbridge_connected');
     document.getElementById('bc').style.display='none';
     document.getElementById('bd').style.display='';
     var svc=new ROSLIB.Service({ros:ros,name:'/rosapi/topics',serviceType:'rosapi/Topics'});

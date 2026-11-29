@@ -8,6 +8,9 @@
  *   GET /rovant/install-stream      — SSE install log stream
  *   GET /rovant/ros/topics          — live ROS 2 topic list
  *   GET /rovant/xacro-expand?path=  — expand xacro → URDF (server-side)
+ *   POST /rovant/telemetry          — append one opt-in funnel event (local file only)
+ *   GET  /rovant/telemetry          — read the local event log back (for export)
+ *   GET  /rovant/mesh?uri=          — resolve a URDF mesh reference to bytes
  *
  * Security: execFile used instead of shell=true; PATH restricted for installs.
  */
@@ -18,6 +21,8 @@ import { execFile as execFileCb, spawn } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'path';
 import * as os   from 'os';
+import * as fs   from 'fs';
+import * as express from 'express';
 import * as fs   from 'fs';
 
 const execFile = promisify(execFileCb);
@@ -57,6 +62,7 @@ const TOOL_DEFS: ToolDef[] = [
     { id: 'clangd',    label: 'clangd (C++ LSP)',     cmd: 'clangd --version' },
     { id: 'pyright',   label: 'pyright (Python LSP)', cmd: 'pyright --version' },
     { id: 'debugpy',   label: 'debugpy (Python debugger)', cmd: 'python3 -c "import debugpy; print(debugpy.__version__)"' },
+    { id: 'lldbdap',  label: 'lldb-dap (C++ debugger)',   cmd: 'lldb-dap --version 2>&1 | head -1' },
     { id: 'pymavlink', label: 'pymavlink',            cmd: 'python3 -c "import pymavlink; print(pymavlink.__version__)"' },
     { id: 'pyulog',    label: 'pyulog',               cmd: 'python3 -c "import pyulog; print(pyulog.__version__)"' },
     { id: 'numpy',     label: 'numpy',                cmd: 'python3 -c "import numpy; print(numpy.__version__)"' },
@@ -96,6 +102,81 @@ export class RovantRestContribution implements BackendApplicationContribution {
         // ── GET /rovant/health ───────────────────────────────────────────────────
         app.get('/rovant/health', (_req: Request, res: Response) => {
             res.json({ status: 'ok', version: process.env['npm_package_version'] ?? 'unknown', ts: Date.now() });
+        });
+
+        // ── GET /rovant/mesh — resolve a URDF mesh reference ──────────────────────
+        //
+        // URDF references meshes as package://<pkg>/<path>, which the renderer
+        // cannot open: it is a ROS package-relative URI, not a URL. Resolve it
+        // against the installed packages and stream the bytes back.
+        app.get('/rovant/mesh', async (req: Request, res: Response) => {
+            const uri = String(req.query['uri'] ?? '');
+            if (!uri) {
+                res.status(400).json({ error: 'uri is required' });
+                return;
+            }
+
+            const resolved = await this.resolveMeshPath(uri);
+            if ('error' in resolved) {
+                res.status(404).json(resolved);
+                return;
+            }
+            try {
+                const data = fs.readFileSync(resolved.path);
+                const ext = path.extname(resolved.path).toLowerCase();
+                const type = ext === '.stl' ? 'model/stl'
+                    : ext === '.dae' ? 'model/vnd.collada+xml'
+                    : ext === '.gltf' ? 'model/gltf+json'
+                    : ext === '.glb' ? 'model/gltf-binary'
+                    : 'application/octet-stream';
+                res.type(type).send(data);
+            } catch (err) {
+                res.status(404).json({ error: `could not read ${resolved.path}`, detail: String(err) });
+            }
+        });
+
+        // ── Telemetry: opt-in, local only ─────────────────────────────────────────
+        //
+        // The four events the product needs to tell a setup problem from a
+        // comprehension problem: app opened, ROS/WSL detected, rosbridge
+        // connected, live topic or URDF rendered. Nothing leaves the machine —
+        // this appends to a JSONL file the user can export and send on. Off
+        // unless the user turns it on.
+        app.use('/rovant/telemetry', express.json({ limit: '8kb' }));
+
+        app.post('/rovant/telemetry', (req: Request, res: Response) => {
+            const body = req.body as { event?: string; detail?: string } | undefined;
+            const event = String(body?.event ?? '').trim();
+            const allowed = ['app_opened', 'ros_detected', 'rosbridge_connected', 'topic_rendered', 'urdf_rendered'];
+            if (!allowed.includes(event)) {
+                res.status(400).json({ error: 'unknown event' });
+                return;
+            }
+            const line = JSON.stringify({
+                ts:     new Date().toISOString(),
+                event,
+                detail: body?.detail ? String(body.detail).slice(0, 120) : undefined,
+                version: process.env['npm_package_version'] ?? 'unknown',
+                os:      process.platform,
+            });
+            try {
+                const dir = path.join(os.homedir(), '.rovant');
+                fs.mkdirSync(dir, { recursive: true });
+                fs.appendFileSync(path.join(dir, 'telemetry.jsonl'), line + '\n');
+                res.json({ ok: true });
+            } catch (err) {
+                res.status(500).json({ error: String(err) });
+            }
+        });
+
+        app.get('/rovant/telemetry', (_req: Request, res: Response) => {
+            try {
+                const file = path.join(os.homedir(), '.rovant', 'telemetry.jsonl');
+                const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+                res.type('text/plain').send(text);
+            } catch (err) {
+                res.status(500).json({ error: String(err) });
+            }
         });
 
         // ── GET /rovant/check — parallel, safe ────────────────────────────────────
@@ -234,6 +315,51 @@ export class RovantRestContribution implements BackendApplicationContribution {
     }
 
     /** Runs a single tool check safely. Returns CheckResult — never throws. */
+    /**
+     * Turn a URDF mesh reference into a path on this machine.
+     *
+     * package://pkg/dir/file.stl  ->  <prefix of pkg>/dir/file.stl
+     * file:///abs/path            ->  /abs/path
+     * /abs/path                   ->  /abs/path
+     */
+    private async resolveMeshPath(uri: string): Promise<{ path: string } | { error: string; hint?: string }> {
+        const raw = uri.trim();
+
+        if (raw.startsWith('package://')) {
+            const rest = raw.slice('package://'.length);
+            const slash = rest.indexOf('/');
+            if (slash < 1) {
+                return { error: `malformed package URI: ${raw}` };
+            }
+            const pkg = rest.slice(0, slash);
+            const rel = rest.slice(slash + 1);
+            try {
+                const { stdout } = await execFile(
+                    ROS_SHELL,
+                    rosShellArgs(`source /opt/ros/humble/setup.bash 2>/dev/null; ros2 pkg prefix ${pkg} 2>/dev/null`),
+                    { timeout: 8000 },
+                );
+                const prefix = stdout.trim().split('\n').pop()?.trim();
+                if (!prefix) {
+                    return { error: `package not found: ${pkg}`, hint: 'Is it installed and sourced in the same ROS environment as Rovant?' };
+                }
+                return { path: path.join(prefix, 'share', pkg, rel) };
+            } catch (err) {
+                return { error: `could not resolve package ${pkg}`, hint: String(err) };
+            }
+        }
+
+        if (raw.startsWith('file://')) {
+            return { path: decodeURIComponent(raw.slice('file://'.length)) };
+        }
+
+        if (path.isAbsolute(raw)) {
+            return { path: raw };
+        }
+
+        return { error: `unsupported mesh URI: ${raw}`, hint: 'Use package://, file:// or an absolute path.' };
+    }
+
     private async runCheck(tool: ToolDef): Promise<CheckResult> {
         const { id, label, cmd } = tool;
         try {
