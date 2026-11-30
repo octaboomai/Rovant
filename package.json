@@ -20,11 +20,11 @@
     "electron-builder": "^24.13.3",
     "typescript": "^5.3.3",
     "electron-updater": "^6.3.9",
-    "electron": "42.8.1"
+    "electron": "45.5.0"
   },
   "main": "rovant-app/lib/electron-main.js",
   "overrides": {
-    "electron": "42.8.1"
+    "electron": "45.5.0"
   },
   "theiaPluginsDir": "rovant-app/plugins",
   "theiaPlugins": {
