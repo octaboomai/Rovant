@@ -96,7 +96,7 @@ export class TelemetryContribution implements FrontendApplicationContribution {
         if (this.enabled) {
             // Give the backend a moment to finish binding its routes.
             setTimeout(() => void this.send('app_opened'), 4000);
-            void this.probeRos();
+            setTimeout(() => void this.probeRos(), 6000);
         }
     }
 
@@ -124,19 +124,30 @@ export class TelemetryContribution implements FrontendApplicationContribution {
         }
     }
 
-    /** Records whether this machine has a ROS install at all — the setup gate. */
-    private async probeRos(): Promise<void> {
+    /**
+     * Records whether this machine has a ROS install at all — the setup gate.
+     *
+     * Retried, not fired once. A single attempt on a timer lost this event
+     * whenever the backend took longer than the timer to bind its routes, which
+     * on a cold first run it does. That silently dropped the one event that
+     * separates "no ROS installed" from "ROS installed but the bridge failed".
+     * A negative answer is final; only a failure to reach the backend retries.
+     */
+    private async probeRos(attempt = 0): Promise<void> {
         try {
             const res = await fetch(await backendRoute('/rovant/check/ros2'));
             if (!res.ok) {
-                return;
+                throw new Error(`HTTP ${res.status}`);
             }
             const body = await res.json() as { found?: boolean; version?: string };
             if (body.found) {
                 await this.send('ros_detected', body.version ? String(body.version).slice(0, 40) : undefined);
             }
+            // found === false is a real answer: this machine has no ROS. Stop.
         } catch {
-            /* backend not up yet — the event simply is not recorded */
+            if (attempt < 5) {
+                setTimeout(() => void this.probeRos(attempt + 1), 2000 * (attempt + 1));
+            }
         }
     }
 }

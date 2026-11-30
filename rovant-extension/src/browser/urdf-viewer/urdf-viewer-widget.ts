@@ -1,6 +1,9 @@
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { backendRoute } from '../backend-url';
 import { reportTelemetry } from '../telemetry';
+
+/** Refuse meshes larger than this rather than stalling the renderer. */
+const MAX_MESH_BYTES = 64 * 1024 * 1024;
 import { BaseWidget, Message } from '@theia/core/lib/browser/widgets/widget';
 import { StatefulWidget } from '@theia/core/lib/browser/shell/shell-layout-restorer';
 import { MessageService } from '@theia/core/lib/common/message-service';
@@ -64,6 +67,10 @@ export class UrdfViewerWidget extends BaseWidget implements StatefulWidget {
         });
     }
 
+    private postMeshMissing(uri: string, reason: string): void {
+        this.iframe?.contentWindow?.postMessage({ type: 'mesh-missing', uri, reason }, '*');
+    }
+
     /**
      * Resolve and fetch every mesh the URDF references, then hand the bytes to
      * the renderer.
@@ -87,20 +94,38 @@ export class UrdfViewerWidget extends BaseWidget implements StatefulWidget {
             return;
         }
 
-        for (const uri of uris) {
+        // Clear the previous model's meshes so a stale geometry or note cannot
+        // leak from one URDF into the next.
+        this.iframe?.contentWindow?.postMessage({ type: 'mesh-reset' }, '*');
+
+        // In parallel: a URDF with twenty meshes was twenty sequential round
+        // trips before the first render.
+        await Promise.all([...uris].map(async uri => {
             try {
                 const res = await fetch(await backendRoute(`/rovant/mesh?uri=${encodeURIComponent(uri)}`));
                 if (!res.ok) {
                     const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` })) as { error?: string };
-                    this.iframe?.contentWindow?.postMessage({ type: 'mesh-missing', uri, reason: body.error ?? 'not found' }, '*');
-                    continue;
+                    this.postMeshMissing(uri, body.error ?? 'not found');
+                    return;
+                }
+                // A real robot mesh is routinely tens of MB; buffering it twice
+                // (backend then structured-clone into the iframe) stalls the
+                // renderer. Refuse rather than freeze.
+                const declared = Number(res.headers.get('content-length') ?? 0);
+                if (declared > MAX_MESH_BYTES) {
+                    this.postMeshMissing(uri, `mesh is ${(declared / 1048576).toFixed(1)} MB, over the ${MAX_MESH_BYTES / 1048576} MB limit`);
+                    return;
                 }
                 const buffer = await res.arrayBuffer();
+                if (buffer.byteLength > MAX_MESH_BYTES) {
+                    this.postMeshMissing(uri, 'mesh exceeded the size limit');
+                    return;
+                }
                 this.iframe?.contentWindow?.postMessage({ type: 'mesh-data', uri, buffer }, '*');
             } catch {
-                this.iframe?.contentWindow?.postMessage({ type: 'mesh-missing', uri, reason: 'backend unreachable' }, '*');
+                this.postMeshMissing(uri, 'backend unreachable');
             }
-        }
+        }));
     }
 
     /**
@@ -354,6 +379,9 @@ window.addEventListener('message',function(e){
     document.getElementById('drop').classList.add('hidden');
     document.getElementById('st').textContent='Expanding xacro…';
     document.getElementById('file-label').textContent=e.data.filename||'xacro';
+  }
+  if(e.data && e.data.type==='mesh-reset'){
+    MESHES={}; MESHNOTE={};
   }
   if(e.data && e.data.type==='mesh-missing'){
     MESHNOTE[e.data.uri]=e.data.reason||'not found';
