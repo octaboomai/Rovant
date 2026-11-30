@@ -13,6 +13,13 @@ import {
     app, BrowserWindow, dialog, Menu, nativeTheme,
     shell, Tray, nativeImage, ipcMain
 } from 'electron';
+import * as path from 'path';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as http from 'http';
+import { spawn, ChildProcess } from 'child_process';
+import { waitForPort, findFreePort, safeExec } from './utils';
+
 // electron-updater is not an Electron builtin and is not bundled into this file
 // — it is vendored under resources/updater (see electron-builder.js). A static
 // import made a missing copy fatal: the packaged app died on startup with
@@ -50,13 +57,12 @@ function loadAutoUpdater(): AutoUpdaterLike | undefined {
     return undefined;
 }
 
-const autoUpdater = loadAutoUpdater();
-import * as path from 'path';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as http from 'http';
-import { spawn, ChildProcess } from 'child_process';
-import { waitForPort, findFreePort, safeExec } from './utils';
+
+// Resolved lazily in setupAutoUpdater(). Calling it at module scope was a
+// temporal-dead-zone bug: TypeScript emits statements in source order, so the
+// call ran before `const path = require('path')` was initialised and threw
+// "Cannot access 'path' before initialization" at startup.
+let autoUpdater: AutoUpdaterLike | undefined;
 const isDev  = process.env['NODE_ENV'] === 'development';
 const APP_NAME    = 'Rovant';
 const APP_VERSION = app.getVersion();
@@ -508,6 +514,9 @@ function normaliseReleaseNotes(info: { releaseNotes?: any; version?: string }): 
 }
 
 function setupAutoUpdater(): void {
+    // First use: safe here, every import is initialised by now.
+    autoUpdater = loadAutoUpdater();
+
     // Linux AppImage and Windows NSIS both support electron-updater. A .deb install
     // is managed by apt, so in-place self-update is not possible there — say so
     // plainly rather than showing a button that cannot work.
