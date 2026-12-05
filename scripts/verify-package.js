@@ -22,7 +22,10 @@ for (const p of ['/rovant-app/lib/electron-main.js', '/rovant-app/lib/preload.js
     else { console.log('::error::' + p + ' is missing from the package'); fail = 1; }
 }
 const text = buf.toString('latin1');
-for (const s of ['Rovant:get-platform', 'rovant:update:get-state']) {
+// Theia's preload must be reachable from ours, or the workbench never leaves
+// its loading spinner. Electron allows one preload per window, so ours has to
+// delegate — this is the check that would have caught 0.2.6 hanging.
+for (const s of ['Rovant:get-platform', 'rovant:update:get-state', './frontend/preload.js']) {
     if (text.includes(s)) console.log('ok    ' + s);
     else { console.log('::error::' + s + ' is missing from the package'); fail = 1; }
 }
