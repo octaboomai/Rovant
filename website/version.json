@@ -1,21 +1,21 @@
 {
   "$comment": "Machine-readable update manifest. Bump latestVersion, versionCode and the download URLs with every release. The desktop app prefers electron-updater (latest.yml on GitHub Releases); this file is the stable, cacheable endpoint for anything that cannot use it, and for future mobile builds.",
-  "latestVersion": "0.2.6",
-  "versionCode": 260,
-  "publishedAt": "2026-11-30T17:20:08Z",
+  "latestVersion": "0.2.7",
+  "versionCode": 270,
+  "publishedAt": "2026-12-06T00:00:00Z",
   "mandatory": false,
   "minimumSupported": "0.1.0",
   "releaseNotes": [
-    "Simulated drone mode \u2014 see live topics with no ROS installed",
-    "C/C++ debugging via lldb-dap, with a clear message when it is missing",
-    "URDF mesh support: STL rendering with package:// resolution",
-    "Optional usage log (off by default, stays on your machine)",
-    "Startup fixes: the app now opens"
+    "The workbench now finishes loading \u2014 Theia's preload runs alongside ours",
+    "Simulated drone mode: live topics with no ROS installed",
+    "C/C++ debugging via lldb-dap",
+    "URDF mesh support (STL, package:// resolution)",
+    "Startup crashes fixed"
   ],
   "downloadUrls": {
-    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.6/rovant-0.2.6-windows-x64.exe",
-    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.6/Rovant-0.2.6.AppImage",
-    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.6/rovant-desktop_0.2.6_amd64.deb",
+    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.7/rovant-0.2.7-windows-x64.exe",
+    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.7/Rovant-0.2.7.AppImage",
+    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.7/rovant-desktop_0.2.7_amd64.deb",
     "android": null
   }
 }
