@@ -103,11 +103,18 @@ app.whenReady().then(async () => {
         return;
     }
 
-    setupTray();
-    setupMenu();
-    setupAutoUpdater();
-    setupIPC();
-    splashWindow?.close();
+    try {
+        setupTray();
+        setupMenu();
+        setupAutoUpdater();
+        setupIPC();
+    } catch (error) {
+        // A failure in any of these must not strand the splash on top of the UI.
+        console.error('[Rovant] post-window setup failed:', error);
+    } finally {
+        splashWindow?.close();
+        splashWindow = null;
+    }
 });
 
 /**
@@ -138,6 +145,11 @@ function showSplash(): void {
     });
     splashWindow.loadFile(splashPath);
     splashWindow.center();
+    // An always-on-top transparent window is invisible but still receives mouse
+    // events, so if it ever fails to close it silently eats every click in the
+    // centre of the screen — which is where the workspace-trust dialog puts its
+    // buttons. Make it click-through so it can never block the app underneath.
+    splashWindow.setIgnoreMouseEvents(true);
 }
 
 // ── Backend process diagnostics ───────────────────────────────────────────────
@@ -354,6 +366,12 @@ async function createWindow(): Promise<void> {
         show: false,
     });
 
+    // Close the splash the moment the workbench is ready — do not wait for the
+    // setup calls below.
+    mainWindow.once('ready-to-show', () => {
+        splashWindow?.close();
+        splashWindow = null;
+    });
     mainWindow.once('ready-to-show', () => {
         mainWindow!.show();
         if (isDev) mainWindow!.webContents.openDevTools();
@@ -363,10 +381,17 @@ async function createWindow(): Promise<void> {
     mainWindow.loadURL(`http://127.0.0.1:${theiaPort}`);
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        if (url.startsWith(`http://127.0.0.1:${theiaPort}`) || url.startsWith('file://')) {
+        // Only the workbench itself may open a window. `file://` was previously
+        // allowed, which let renderer content open local files as windows.
+        if (url.startsWith(`http://127.0.0.1:${theiaPort}`)) {
             return { action: 'allow' };
         }
-        shell.openExternal(url);
+        // Anything else goes to the OS browser — but only real web links. A
+        // custom scheme (smb://, ms-msdt:, …) is handled by Windows, not by the
+        // browser, so forwarding it unchecked is handing the OS an argument.
+        if (/^https?:\/\//i.test(url)) {
+            void shell.openExternal(url);
+        }
         return { action: 'deny' };
     });
 
