@@ -3,6 +3,7 @@ import { FrontendApplicationContribution } from '@theia/core/lib/browser/fronten
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import URI from '@theia/core/lib/common/uri';
+import { backendRoute } from './backend-url';
 
 /**
  * FEATURE 2: Attach-to-node debugging
@@ -15,33 +16,64 @@ export class RosDebugConfigContribution implements FrontendApplicationContributi
     @inject(WorkspaceService)  protected readonly workspaceService: WorkspaceService;
 
     async onStart(): Promise<void> {
-        // DELIBERATELY DISABLED for the 0.1 beta.
-        //
-        // The generated configurations need debugpy (Python) and lldb-dap (C++)
-        // inside the workspace, neither of which ships yet. Pressing F5 produced
-        // "Timed out waiting for launcher to connect" and opened an unrelated
-        // source file, which reads as the IDE misbehaving.
-        //
-        // Shipping no debug configuration is honest; shipping one that fails with
-        // a red error is not. Debugging returns in 0.2 once the adapters land.
-        if (1 as number) { return; }
-
         // Wait for workspace to be ready
         await this.workspaceService.ready;
+
+        // This generator used to be switched off entirely, because a launch
+        // configuration whose adapter is missing produced "Timed out waiting for
+        // launcher to connect" and read as the IDE being broken. That was the
+        // right call while no adapters shipped — it is no longer true: debugpy
+        // installs on first run, and lldb-dap may be present.
+        //
+        // So probe rather than assume, and write only the configurations this
+        // machine can actually launch. If neither adapter exists, write nothing.
+        const available = await this.probeAdapters();
+
         const roots = this.workspaceService.tryGetRoots();
         if (!roots.length) return;
 
         for (const root of roots) {
-            await this.ensureLaunchJson(root.resource);
+            await this.ensureLaunchJson(root.resource, available);
         }
     }
 
-    private async ensureLaunchJson(rootUri: URI): Promise<void> {
+    /** Which debug adapters can this machine actually run right now? */
+    private async probeAdapters(): Promise<{ python: boolean; cpp: boolean }> {
+        const probe = async (id: string): Promise<boolean> => {
+            try {
+                const res = await fetch(await backendRoute(`/rovant/check/${id}`));
+                if (!res.ok) {
+                    return false;
+                }
+                const body = await res.json() as { found?: boolean };
+                return body.found === true;
+            } catch {
+                return false;
+            }
+        };
+        const [python, cpp] = await Promise.all([probe('debugpy'), probe('lldbdap')]);
+        return { python, cpp };
+    }
+
+    private async ensureLaunchJson(
+        rootUri: URI,
+        available: { python: boolean; cpp: boolean },
+    ): Promise<void> {
         const launchUri = rootUri.resolve('.vscode/launch.json');
         const exists = await this.fileService.exists(launchUri);
         if (exists) return;           // Don't overwrite existing configs
 
-        const content = JSON.stringify(ROS_LAUNCH_JSON, null, 2);
+        // Keep only the entries whose adapter exists on this machine.
+        const configurations = ROS_LAUNCH_JSON.configurations.filter((c: { type?: string }) => {
+            if (c.type === 'python') return available.python;
+            if (c.type === 'cppdbg') return available.cpp;
+            return true;
+        });
+        if (!configurations.length) {
+            return;                   // nothing launchable — write nothing
+        }
+
+        const content = JSON.stringify({ ...ROS_LAUNCH_JSON, configurations }, null, 2);
         try {
             await this.fileService.create(launchUri, content, { fromUserGesture: false });
         } catch { /* ignore if .vscode dir not writable */ }
