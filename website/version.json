@@ -1,7 +1,7 @@
 {
   "$comment": "Machine-readable update manifest. Bump latestVersion, versionCode and the download URLs with every release. The desktop app prefers electron-updater (latest.yml on GitHub Releases); this file is the stable, cacheable endpoint for anything that cannot use it, and for future mobile builds.",
-  "latestVersion": "0.2.9",
-  "versionCode": 290,
+  "latestVersion": "0.2.10",
+  "versionCode": 2100,
   "publishedAt": "2026-12-06T00:00:00Z",
   "mandatory": false,
   "minimumSupported": "0.1.0",
@@ -14,9 +14,9 @@
     "Workspace-trust dialog is clickable"
   ],
   "downloadUrls": {
-    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.9/rovant-0.2.9-windows-x64.exe",
-    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.9/Rovant-0.2.9.AppImage",
-    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.9/rovant-desktop_0.2.9_amd64.deb",
+    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe",
+    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/Rovant-0.2.10.AppImage",
+    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-desktop_0.2.10_amd64.deb",
     "android": null
   }
 }
