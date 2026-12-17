@@ -4,14 +4,14 @@
 > Zero-setup ROS 2 robotics IDE for Ubuntu and Windows.
 
 [![Release](https://img.shields.io/github/v/release/octaboomai/Rovant)](https://github.com/octaboomai/Rovant/releases/latest)
-[![Version](https://img.shields.io/badge/version-0.2.9-0fdfff)](https://github.com/octaboomai/Rovant/releases/tag/v0.2.9)
+[![Version](https://img.shields.io/badge/version-0.2.10-0fdfff)](https://github.com/octaboomai/Rovant/releases/tag/v0.2.10)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 ---
 
 ## Download
 
-**Latest release: Rovant v0.2.9**
+**Latest release: Rovant v0.2.10**
 
 | Platform | Format | Install |
 |---|---|---|
@@ -19,7 +19,7 @@
 | **Any Linux** | `.AppImage` | `chmod +x rovant-*.AppImage && ./rovant-*.AppImage` |
 | **Windows 10/11** | `.exe` | Run the installer |
 
-→ **[⬇ Download Rovant v0.2.9 — latest release](https://github.com/octaboomai/Rovant/releases/latest)**
+→ **[⬇ Download Rovant v0.2.10 — latest release](https://github.com/octaboomai/Rovant/releases/latest)**
 
 ### Windows: browser blocked the download?
 
@@ -77,14 +77,14 @@ yarn dist:windows  # → dist/*.exe
 ## Release
 
 ```bash
-git tag v0.2.9
-git push origin v0.2.9
+git tag v0.2.10
+git push origin v0.2.10
 # GitHub Actions builds and publishes automatically
 ```
 
 ---
 
-## Known limitations (v0.2.9 beta)
+## Known limitations (v0.2.10 beta)
 
 Please read this before filing an issue. It is deliberately blunt.
 
