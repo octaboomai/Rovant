@@ -1,8 +1,8 @@
 {
   "$comment": "Machine-readable update manifest. Bump latestVersion, versionCode and the download URLs with every release. The desktop app prefers electron-updater (latest.yml on GitHub Releases); this file is the stable, cacheable endpoint for anything that cannot use it, and for future mobile builds.",
-  "latestVersion": "0.2.11",
-  "versionCode": 211,
-  "publishedAt": "2026-12-20T12:00:00Z",
+  "latestVersion": "0.2.3",
+  "versionCode": 230,
+  "publishedAt": "2026-11-21T14:49:26Z",
   "mandatory": false,
   "minimumSupported": "0.1.0",
   "releaseNotes": [
@@ -13,9 +13,9 @@
     "rosbridge panel shows the right URL, so Connect works"
   ],
   "downloadUrls": {
-    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe",
-    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/Rovant-0.2.11.AppImage",
-    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-desktop_0.2.11_amd64.deb",
+    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.3/rovant-0.2.3-windows-x64.exe",
+    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.3/Rovant-0.2.3.AppImage",
+    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.3/rovant-desktop_0.2.3_amd64.deb",
     "android": null
   }
 }
