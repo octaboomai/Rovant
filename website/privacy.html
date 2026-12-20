@@ -1,24 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google Tag Manager -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-N4F7553V');</script>
-  <!-- End Google Tag Manager -->
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-4D0XKQTCTE"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-4D0XKQTCTE');
-  </script>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Privacy Policy — Rovant</title>
-<meta name="description" content="What Rovant collects, what it does not, and how to exercise your data rights. No advertising trackers, no third-party SDKs in the app." />
+<meta name="description" content="What Rovant collects, what it does not, and how to exercise your data rights. No analytics, no advertising trackers, no third-party SDKs." />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#07090d;--s1:#0d1620;--cyan:#0fdfff;--fg:#d4e4f0;--fg2:#7a94a4;--bd:rgba(255,255,255,.06);--green:#10c980;color-scheme:dark}
@@ -48,16 +33,11 @@ footer a{color:var(--fg2)}
 </style>
 </head>
 <body>
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N4F7553V"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-  <!-- End Google Tag Manager (noscript) -->
-
 <nav><a href="index.html" class="nav-logo">← Rovant</a></nav>
 
 <div class="page">
 <h1>Privacy Policy</h1>
-<div class="meta">Last updated: 29 November 2026 · GDPR + DPDPA (India) compliant</div>
+<div class="meta">Last updated: October 2026 · GDPR + DPDPA (India) compliant</div>
 
 <div class="highlight">
 <strong>Short version:</strong> We collect nothing by default. Your workspace stays on your machine. If you opt in to telemetry, it's anonymous and minimal. We will never sell your data.
@@ -126,14 +106,11 @@ footer a{color:var(--fg2)}
 <li><strong>GitHub:</strong> used for hosting releases, source code, and issue tracking. Subject to <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub's Privacy Statement</a>.</li>
 <li><strong>Open VSX:</strong> extension marketplace operated by the Eclipse Foundation. Subject to their <a href="https://www.eclipse.org/legal/privacy.php" target="_blank">privacy policy</a>.</li>
 <li><strong>cdnjs (Cloudflare):</strong> used to load Three.js for URDF preview. Cloudflare may log the request IP. The library is cached locally after the first load.</li>
-<li><strong>Google Tag Manager (container GTM-N4F7553V) and Google Analytics 4 (measurement ID G-4D0XKQTCTE):</strong> loaded on this website only. They record which pages are visited, roughly where the visitor came from, and basic device and browser information. Neither is loaded inside the Rovant application.</li>
-<li><strong>Optional usage log inside the Rovant application:</strong> off unless you turn it on, from <em>ROS 2 &rarr; Toggle Anonymous Usage Logging</em>. When enabled it records four coarse events &mdash; application opened, ROS detected, rosbridge connected, data rendered &mdash; as a line in <code>~/.rovant/telemetry.jsonl</code> on your own computer. It is never transmitted anywhere. There are no identifiers, no message contents and no file paths. You can read the file, delete it, or switch logging off at any time.</li>
 </ul>
-<p>This website uses Google Analytics to understand which pages are useful. It sets cookies and reports to Google, which may associate the visit with a Google account if you are signed in. You can block it without affecting the site by enabling any content or tracking blocker, or by using your browser's private mode.</p>
-<p>We do not use advertising trackers. Apart from the optional local usage log described above, the Rovant application contains no analytics, no telemetry and no third-party SDKs. That log is off by default and stays on your machine even when it is on.</p>
+<p>We do not use Google Analytics, Facebook Pixel, or any advertising or tracking SDK.</p>
 
 <h2>9. Security</h2>
-<p>Because we store minimal data by design, our attack surface is small. We receive no telemetry from the application; the optional usage log stays on your machine. Data you choose to send us is transmitted over HTTPS and stored encrypted at rest. We conduct periodic security reviews. If you discover a vulnerability, report it to <a href="mailto:security@rovant.dev">security@rovant.dev</a>.</p>
+<p>Because we store minimal data by design, our attack surface is small. Any telemetry data we receive is transmitted over HTTPS and stored encrypted at rest. We conduct periodic security reviews. If you discover a vulnerability, report it to <a href="mailto:security@rovant.dev">security@rovant.dev</a>.</p>
 
 <h2>10. Changes to this policy</h2>
 <p>We may update this Privacy Policy. Material changes will be communicated in the application and on this website. For minor changes, the "Last updated" date at the top of this page will change. Continued use after an update constitutes acceptance.</p>

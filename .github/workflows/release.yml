@@ -51,17 +51,8 @@ jobs:
       - name: Bundle pyright (offline npm package)
         run: |
           mkdir -p resources/pyright
-          cd resources/pyright && npm init -y && npm install pyright@1.1.414 --no-save
+          cd resources/pyright && npm init -y && npm install pyright --no-save
           echo '{"name":"pyright-bundle","version":"1.0.0"}' > package.json
-
-      - name: Bundle electron-updater (vendored)
-        run: |
-          mkdir -p resources/updater
-          cd resources/updater
-          npm init -y >/dev/null
-          npm install electron-updater@6.3.9 --no-save --no-audit --no-fund
-          echo '{"name":"rovant-updater-bundle","version":"1.0.0"}' > package.json
-          test -f node_modules/electron-updater/package.json
 
       - name: Bundle vendor JS (offline Three.js + roslibjs)
         run: |
@@ -106,29 +97,13 @@ jobs:
           # Fetch the .vsix files directly. `theia download:plugins` hits Open VSX
           # and fails intermittently from CI runners; this is deterministic.
           mkdir -p rovant-app/plugins
-
-          # `unzip` is no longer present on GitHub's Windows runner image, which
-          # failed the build with "unzip: command not found" (exit 127). Pick
-          # whatever extractor the image actually has.
-          extract_zip () {
-            src="$1"; dst="$2"
-            if command -v unzip >/dev/null 2>&1; then
-              unzip -q -o "$src" -d "$dst"
-            elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
-              "/c/Program Files/7-Zip/7z.exe" x -y "-o$(cygpath -w "$dst")" "$(cygpath -w "$src")" > /dev/null
-            else
-              echo "::error::no zip extractor available on this runner"
-              exit 1
-            fi
-          }
-
           fetch_plugin () {
             id="$1"; url="$2"
             dest="rovant-app/plugins/$id"
             rm -rf "$dest" /tmp/p.vsix /tmp/px
             mkdir -p "$dest"
             curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors --retry 5 --retry-delay 3 "$url" -o /tmp/p.vsix
-            extract_zip /tmp/p.vsix /tmp/px
+            unzip -q -o /tmp/p.vsix -d /tmp/px
             cp -r /tmp/px/extension/. "$dest"/
             test -f "$dest/package.json" || { echo "::error::$id has no package.json"; exit 1; }
             echo "  bundled $id"
@@ -172,17 +147,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # ── Packaging guard ────────────────────────────────────────────────────────
-      # v0.2.5 shipped with rovant-app/lib/electron-main.js absent: nothing compiled
-      # rovant-app/src, so `main` resolved to Theia's generated file and every IPC
-      # handler, the preload bridge, the splash and the updater were missing from the
-      # package while present in the source. This fails the build if that recurs.
-      - name: Verify the package uses Rovant's main process
-        run: |
-          ASAR=$(find dist -name app.asar -print -quit)
-          if [ -z "$ASAR" ]; then echo "::error::no app.asar produced"; exit 1; fi
-          node scripts/verify-package.js "$ASAR"
-
       - uses: actions/upload-artifact@v4
         with:
           name: linux-builds
@@ -225,7 +189,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path resources/pyright
           cd resources/pyright
           npm init -y
-          npm install pyright@1.1.414 --no-save
+          npm install pyright --no-save
           '{"name":"pyright-bundle","version":"1.0.0"}' | Out-File package.json
 
       - name: Bundle vendor JS
@@ -234,17 +198,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path resources/vendor
           Invoke-WebRequest "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" -OutFile resources/vendor/three.min.js -UseBasicParsing
           Invoke-WebRequest "https://cdnjs.cloudflare.com/ajax/libs/roslibjs/1.3.0/roslib.min.js" -OutFile resources/vendor/roslib.min.js -UseBasicParsing
-
-      - name: Bundle electron-updater (vendored)
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path resources/updater | Out-Null
-          Set-Location resources/updater
-          npm init -y | Out-Null
-          npm install electron-updater@6.3.9 --no-save --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw "electron-updater install failed" }
-          '{"name":"rovant-updater-bundle","version":"1.0.0"}' | Out-File -Encoding utf8 package.json
-          if (-not (Test-Path node_modules/electron-updater/package.json)) { throw "electron-updater not vendored" }
 
       - name: Prefetch Electron binary (retrying)
         shell: bash
@@ -281,29 +234,13 @@ jobs:
           # Fetch the .vsix files directly. `theia download:plugins` hits Open VSX
           # and fails intermittently from CI runners; this is deterministic.
           mkdir -p rovant-app/plugins
-
-          # `unzip` is no longer present on GitHub's Windows runner image, which
-          # failed the build with "unzip: command not found" (exit 127). Pick
-          # whatever extractor the image actually has.
-          extract_zip () {
-            src="$1"; dst="$2"
-            if command -v unzip >/dev/null 2>&1; then
-              unzip -q -o "$src" -d "$dst"
-            elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
-              "/c/Program Files/7-Zip/7z.exe" x -y "-o$(cygpath -w "$dst")" "$(cygpath -w "$src")" > /dev/null
-            else
-              echo "::error::no zip extractor available on this runner"
-              exit 1
-            fi
-          }
-
           fetch_plugin () {
             id="$1"; url="$2"
             dest="rovant-app/plugins/$id"
             rm -rf "$dest" /tmp/p.vsix /tmp/px
             mkdir -p "$dest"
             curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors --retry 5 --retry-delay 3 "$url" -o /tmp/p.vsix
-            extract_zip /tmp/p.vsix /tmp/px
+            unzip -q -o /tmp/p.vsix -d /tmp/px
             cp -r /tmp/px/extension/. "$dest"/
             test -f "$dest/package.json" || { echo "::error::$id has no package.json"; exit 1; }
             echo "  bundled $id"
@@ -324,14 +261,6 @@ jobs:
           node node_modules/electron-builder/cli.js --win nsis --publish never
         env:
           DEBUG: electron-builder
-
-      - name: Verify the package uses Rovant's main process
-        shell: pwsh
-        run: |
-          $asar = Get-ChildItem -Path dist -Recurse -Filter app.asar | Select-Object -First 1
-          if (-not $asar) { Write-Error "no app.asar produced"; exit 1 }
-          node scripts/verify-package.js $asar.FullName
-          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:

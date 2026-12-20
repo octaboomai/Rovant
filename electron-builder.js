@@ -19,7 +19,6 @@ module.exports = {
         "rovant-extension/package.json",
         "node_modules/**/*",
         "resources/**/*",
-        "!**/*.d.ts.map",
         "!**/node_modules/.cache/**/*",
         "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,test,tests}",
         "!**/{test,tests,__tests__,spec,specs}/**/*",
@@ -28,10 +27,6 @@ module.exports = {
     extraResources: [
         // Bundled clangd binary (downloaded in CI — no host install needed)
         { from: "resources/clangd", to: "clangd", filter: ["**/*"] },
-        // electron-updater, vendored with its own dependencies. It is not a
-        // builtin and is not bundled into rovant-app/lib/electron-main.js, so it
-        // has to ship as a resource or the main process dies on require.
-        { from: "resources/updater", to: "updater", filter: ["**/*"] },
         // Bundled pyright (npm package — no global install needed)
         { from: "resources/pyright", to: "pyright", filter: ["**/*"] },
         // Three.js + roslibjs for offline URDF viewer

@@ -1,21 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google Tag Manager -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-N4F7553V');</script>
-  <!-- End Google Tag Manager -->
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-4D0XKQTCTE"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-4D0XKQTCTE');
-  </script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rovant — ROS 2 IDE for Windows and Linux</title>
@@ -61,7 +46,7 @@
       "applicationCategory": "DeveloperApplication",
       "applicationSubCategory": "Integrated Development Environment",
       "operatingSystem": "Windows 10, Windows 11, Ubuntu 22.04, Linux",
-      "softwareVersion": "0.2.10",
+      "softwareVersion": "0.2.11",
       "url": "https://rovant.dev/",
       "downloadUrl": "https://github.com/octaboomai/Rovant/releases/latest",
       "installUrl": "https://github.com/octaboomai/Rovant/releases/latest",
@@ -77,8 +62,6 @@
         "ROS 2 Humble detection via WSL2",
         "Live ROS topics over rosbridge",
         "Colcon build tasks and project templates",
-      "IntelliSense via pyright (Python) and clangd (C/C++)",
-      "Python debugging with breakpoints via debugpy",
         "Windows installer, .deb and AppImage"
       ],
       "programmingLanguage": ["Python", "C", "C++", "CMake", "XML"],
@@ -425,11 +408,6 @@ footer{
 </style>
 </head>
 <body>
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N4F7553V"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-  <!-- End Google Tag Manager (noscript) -->
-
 
 <header>
   <nav class="nav" aria-label="Primary">
@@ -469,7 +447,7 @@ footer{
       <p class="tagline">Zero-setup robotics tooling</p>
       <p class="sub">Build, preview and debug robot software without fighting your environment. Public beta — honest about what works and what doesn't yet.</p>
       <div class="ctas">
-        <a target="_blank" rel="noopener" class="btn btn-primary btn-lg" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe">
+        <a target="_blank" rel="noopener" class="btn btn-primary btn-lg" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe">
           Download for Windows
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
         </a>
@@ -479,13 +457,13 @@ footer{
         </a>
       </div>
       <p class="platform-links">
-        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe">Windows .exe</a>
+        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe">Windows .exe</a>
         <span>·</span>
-        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-desktop_0.2.10_amd64.deb">Ubuntu .deb</a>
+        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-desktop_0.2.11_amd64.deb">Ubuntu .deb</a>
         <span>·</span>
-        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.10/Rovant-0.2.10.AppImage">AppImage</a>
+        <a target="_blank" rel="noopener" href="https://github.com/octaboomai/Rovant/releases/download/v0.2.11/Rovant-0.2.11.AppImage">AppImage</a>
       </p>
-      <p class="meta-strip">Version: 0.2.10-beta · Apache 2.0 · octaboomai</p>
+      <p class="meta-strip">Version: 0.2.11-beta · Apache 2.0 · octaboomai</p>
     </div>
 
     <!-- PRODUCT DEMO — a real recording, not a mockup -->
@@ -624,13 +602,12 @@ class Teleop(Node):
           <li><span class="tick">✓</span><span>URDF / Xacro 3D preview</span></li>
           <li><span class="tick">✓</span><span>Live topics over rosbridge</span></li>
           <li><span class="tick">✓</span><span>Colcon build tasks and project templates</span></li>
-          <li><span class="tick">✓</span><span>IntelliSense — completion, hover and diagnostics via pyright (Python) and clangd (C/C++)</span></li>
-          <li><span class="tick">✓</span><span>Python debugging with breakpoints, watch and call stack via debugpy</span></li>
         </ul>
       </div>
       <div class="panel soon">
         <h3>Coming soon</h3>
         <ul>
+          <li><span class="tick">○</span><span>Python and C++ IntelliSense (pyright + clangd)</span></li>
           <li><span class="tick">○</span><span>One-click C++ debugging (lldb-dap)</span></li>
           <li><span class="tick">○</span><span>XML / URDF grammar colouring</span></li>
           <li><span class="tick">○</span><span>Code signing certificates</span></li>
@@ -656,21 +633,21 @@ class Teleop(Node):
     <div class="tabpanel" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
       <div class="snippet">
         <button class="copy" data-copy="#cmd-win">Copy</button>
-        <div id="cmd-win"><span class="p"># and run the installer</span><br>Invoke-WebRequest -Uri "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe" -OutFile "$env:USERPROFILE\Downloads\rovant-setup.exe"; &amp; "$env:USERPROFILE\Downloads\rovant-setup.exe"</div>
+        <div id="cmd-win"><span class="p"># and run the installer</span><br>Invoke-WebRequest -Uri "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe" -OutFile "$env:USERPROFILE\Downloads\rovant-setup.exe"; &amp; "$env:USERPROFILE\Downloads\rovant-setup.exe"</div>
       </div>
     </div>
 
     <div class="tabpanel" role="tabpanel" id="panel-deb" aria-labelledby="tab-deb" hidden>
       <div class="snippet">
         <button class="copy" data-copy="#cmd-deb">Copy</button>
-        <div id="cmd-deb"><span class="p"># and install the Debian package</span><br>wget https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-desktop_0.2.10_amd64.deb &amp;&amp; sudo apt install ./rovant-desktop_0.2.10_amd64.deb</div>
+        <div id="cmd-deb"><span class="p"># and install the Debian package</span><br>wget https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-desktop_0.2.11_amd64.deb &amp;&amp; sudo apt install ./rovant-desktop_0.2.11_amd64.deb</div>
       </div>
     </div>
 
     <div class="tabpanel" role="tabpanel" id="panel-app" aria-labelledby="tab-app" hidden>
       <div class="snippet">
         <button class="copy" data-copy="#cmd-app">Copy</button>
-        <div id="cmd-app"><span class="p"># download, make executable, run</span><br>wget https://github.com/octaboomai/Rovant/releases/download/v0.2.10/Rovant-0.2.10.AppImage &amp;&amp; chmod +x Rovant-0.2.10.AppImage &amp;&amp; ./Rovant-0.2.10.AppImage</div>
+        <div id="cmd-app"><span class="p"># download, make executable, run</span><br>wget https://github.com/octaboomai/Rovant/releases/download/v0.2.11/Rovant-0.2.11.AppImage &amp;&amp; chmod +x Rovant-0.2.11.AppImage &amp;&amp; ./Rovant-0.2.11.AppImage</div>
       </div>
     </div>
 
@@ -691,7 +668,7 @@ class Teleop(Node):
         <span class="no">1</span>
         <div>
           <h3>Download the installer</h3>
-          <p>Chrome saves <code>rovant-0.2.10-windows-x64.exe</code>. If it says the file isn't commonly downloaded, that's the unsigned build — choose <strong>Keep</strong>.</p>
+          <p>Chrome saves <code>rovant-0.2.11-windows-x64.exe</code>. If it says the file isn't commonly downloaded, that's the unsigned build — choose <strong>Keep</strong>.</p>
           <img src="img/install-1-open-file.png" alt="Download the installer" loading="lazy" />
         </div>
       </li>
@@ -737,8 +714,8 @@ class Teleop(Node):
             <li><strong>Windows:</strong> requires WSL2 with an Ubuntu 22.04 LTS distribution. ROS 2 Humble must be installed inside it — the Toolchain panel can do this, but it needs <code>winget</code>.</li>
             <li><strong>Linux:</strong> built and tested on Ubuntu 22.04 LTS, x86_64.</li>
             <li><strong>ROS 2 distro:</strong> Humble only. Jazzy and Rolling are not supported yet.</li>
-            <li><strong>IntelliSense:</strong> pyright and clangd ship with the app. Python completion works out of the box; C/C++ completion is best-effort until the project has a <code>compile_commands.json</code>, which clangd uses to resolve includes.</li>
-            <li><strong>Debugging:</strong> Python works through debugpy (installed on first run). There is no C++ debugger yet — the <code>cppdbg</code> configuration was removed because no adapter in this build could serve it.</li>
+            <li><strong>No IntelliSense yet:</strong> no completion, go-to-definition or inline errors.</li>
+            <li><strong>No debugger yet:</strong> the launch configurations were removed in 0.1.1 because they failed with a timeout.</li>
             <li><strong>Unsigned builds:</strong> SmartScreen warnings on Windows until certificates arrive.</li>
             <li><strong>Architecture:</strong> x86_64 only; no ARM builds yet.</li>
           </ul>
@@ -754,7 +731,7 @@ class Teleop(Node):
         <span>Rovant 0.2 is a public beta — <a href="#limits" style="color:var(--text);border-bottom:1px solid var(--border)">see Limitations</a></span>
       </div>
       <div class="flinks">
-        <span>© <span id="yr">2026</span> octaboomai · build 2026-12-16b</span>
+        <span>© <span id="yr">2026</span> octaboomai · build 2026-11-21d</span>
         <a href="vs/vscode/">vs VS Code</a>
           <a href="vs/wsl-ros/">vs manual setup</a>
         <a href="https://github.com/octaboomai/Rovant" target="_blank" rel="noopener">GitHub</a>
@@ -841,9 +818,9 @@ class Teleop(Node):
 
   /* ── links: resolve from the releases API, fall back to pinned URLs ── */
   var PINNED = {
-    win: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe',
-    deb: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-desktop_0.2.10_amd64.deb',
-    app: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.10/Rovant-0.2.10.AppImage'
+    win: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe',
+    deb: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-desktop_0.2.11_amd64.deb',
+    app: 'https://github.com/octaboomai/Rovant/releases/download/v0.2.11/Rovant-0.2.11.AppImage'
   };
   fetch('https://api.github.com/repos/octaboomai/Rovant/releases/latest', {headers:{'Accept':'application/vnd.github+json'}})
     .then(function(r){ return r.ok ? r.json() : null; })

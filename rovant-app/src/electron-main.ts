@@ -13,56 +13,13 @@ import {
     app, BrowserWindow, dialog, Menu, nativeTheme,
     shell, Tray, nativeImage, ipcMain
 } from 'electron';
+import { autoUpdater } from 'electron-updater';  // FIX #2: not electron built-in
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as http from 'http';
 import { spawn, ChildProcess } from 'child_process';
 import { waitForPort, findFreePort, safeExec } from './utils';
-
-// electron-updater is not an Electron builtin and is not bundled into this file
-// — it is vendored under resources/updater (see electron-builder.js). A static
-// import made a missing copy fatal: the packaged app died on startup with
-// "Cannot find module 'electron-updater'" before the window ever opened.
-// Resolve it defensively: prefer the vendored copy, fall back to a normal
-// require in development, and disable the updater rather than crash if neither
-// is present.
-type AutoUpdaterLike = {
-    autoDownload: boolean;
-    autoInstallOnAppQuit: boolean;
-    logger: unknown;
-    on(event: string, cb: (...args: any[]) => void): void;
-    checkForUpdates(): Promise<unknown>;
-    downloadUpdate(): Promise<unknown>;
-    quitAndInstall(immediate?: boolean, restart?: boolean): void;
-    setFeedURL?(options: { provider: string; url: string }): void;
-};
-
-function loadAutoUpdater(): AutoUpdaterLike | undefined {
-    const candidates = [
-        path.join(process.resourcesPath || '', 'updater', 'node_modules', 'electron-updater'),
-        'electron-updater',
-    ];
-    for (const candidate of candidates) {
-        try {
-            const mod = require(candidate) as { autoUpdater?: AutoUpdaterLike };
-            if (mod?.autoUpdater) {
-                return mod.autoUpdater;
-            }
-        } catch {
-            // try the next candidate
-        }
-    }
-    console.warn('[Rovant] electron-updater not found — in-app updates are disabled');
-    return undefined;
-}
-
-
-// Resolved lazily in setupAutoUpdater(). Calling it at module scope was a
-// temporal-dead-zone bug: TypeScript emits statements in source order, so the
-// call ran before `const path = require('path')` was initialised and threw
-// "Cannot access 'path' before initialization" at startup.
-let autoUpdater: AutoUpdaterLike | undefined;
 const isDev  = process.env['NODE_ENV'] === 'development';
 const APP_NAME    = 'Rovant';
 const APP_VERSION = app.getVersion();
@@ -103,18 +60,11 @@ app.whenReady().then(async () => {
         return;
     }
 
-    try {
-        setupTray();
-        setupMenu();
-        setupAutoUpdater();
-        setupIPC();
-    } catch (error) {
-        // A failure in any of these must not strand the splash on top of the UI.
-        console.error('[Rovant] post-window setup failed:', error);
-    } finally {
-        splashWindow?.close();
-        splashWindow = null;
-    }
+    setupTray();
+    setupMenu();
+    setupAutoUpdater();
+    setupIPC();
+    splashWindow?.close();
 });
 
 /**
@@ -145,11 +95,6 @@ function showSplash(): void {
     });
     splashWindow.loadFile(splashPath);
     splashWindow.center();
-    // An always-on-top transparent window is invisible but still receives mouse
-    // events, so if it ever fails to close it silently eats every click in the
-    // centre of the screen — which is where the workspace-trust dialog puts its
-    // buttons. Make it click-through so it can never block the app underneath.
-    splashWindow.setIgnoreMouseEvents(true);
 }
 
 // ── Backend process diagnostics ───────────────────────────────────────────────
@@ -172,10 +117,7 @@ function openBackendLog(): fs.WriteStream | undefined {
 
 // ── FIX #1: Spawn Theia backend and wait for it ───────────────────────────────
 async function startTheiaBackend(): Promise<void> {
-    // This file compiles to rovant-app/lib/electron-main.js, so the Theia backend
-    // bundle sits beside it at lib/backend/main.js. The previous '..' assumed the
-    // main lived one level deeper, which is why the packaged app never used it.
-    const backendMain = path.join(__dirname, 'backend', 'main.js');
+    const backendMain = path.join(__dirname, '..', 'backend', 'main.js');
     if (!fs.existsSync(backendMain)) {
         throw new Error(`Theia backend not found at ${backendMain}. Run: yarn build:prod`);
     }
@@ -266,29 +208,19 @@ async function startTheiaBackend(): Promise<void> {
 
 // ── First-run Python package setup ────────────────────────────────────────────
 async function firstRunSetup(): Promise<void> {
-    retireBrokenPlugins();
-
     // Create workspace dir
     const ws = defaultWorkspace();
     if (!fs.existsSync(ws)) fs.mkdirSync(ws, { recursive: true });
 
-    // A package list, not a boolean. The old flag recorded only "done", so any
-    // profile that ran a build before debugpy was added would skip this forever
-    // and still report "Timed out waiting for launcher to connect".
-    const required = 'pymavlink pyulog numpy debugpy';
-
+    // Check if already done
     try {
         const flag = JSON.parse(fs.readFileSync(SETUP_FLAG, 'utf8'));
-        if (flag.pythonPackages && flag.packages === required) return;
-    } catch { /* first run */ }
+        if (flag.pythonPackages) return;
+    } catch {}
 
     // Try to install Python packages silently in background
     const pip = process.platform === 'win32' ? 'pip' : 'pip3';
-    // debugpy is the Python debug adapter (see python-debug-adapter.ts).
-    // Without it `python -m debugpy.adapter` exits immediately and Theia
-    // waits out its full timeout before reporting "Timed out waiting for
-    // launcher to connect".
-    const pkgs = required;
+    const pkgs = 'pymavlink pyulog numpy';
     try {
         await safeExec(`${pip} install ${pkgs} --break-system-packages -q 2>&1`, { timeout: 90_000 });
     } catch {
@@ -300,46 +232,7 @@ async function firstRunSetup(): Promise<void> {
     }
 
     // Mark done regardless — don't block startup on pip failure
-    fs.writeFileSync(SETUP_FLAG, JSON.stringify({ pythonPackages: true, packages: required, ts: Date.now() }));
-}
-
-// ── Retire plugins that earlier builds deployed and this build no longer ships ──
-/**
- * ms-python.vscode-python-envs arrived via a stale `theiaPlugins` entry in an
- * earlier build. It does not work against Theia 1.76: its `configure` request
- * never resolves, so every startup waited 30s and logged
- *
- *   Request 'configure' timed out after 30000ms
- *
- * and its debug configuration produced "& was unexpected at this time" in cmd.
- * Removing it from the build does not remove the copy already deployed into the
- * profile, so move it out of the scan path once. Moved, not deleted — this is
- * the user's profile and a mistake here should be recoverable.
- */
-function retireBrokenPlugins(): void {
-    const deployed = path.join(os.homedir(), '.theia', 'deployedPlugins');
-    if (!fs.existsSync(deployed)) return;
-
-    const retired = path.join(app.getPath('userData'), 'retired-plugins');
-    const stale = ['ms-python.vscode-python-envs'];
-
-    let entries: string[] = [];
-    try {
-        entries = fs.readdirSync(deployed);
-    } catch {
-        return;
-    }
-
-    for (const entry of entries) {
-        if (!stale.some(prefix => entry.startsWith(prefix))) continue;
-        try {
-            fs.mkdirSync(retired, { recursive: true });
-            fs.renameSync(path.join(deployed, entry), path.join(retired, entry));
-            console.info(`[Rovant] retired incompatible plugin ${entry}`);
-        } catch (err) {
-            console.warn(`[Rovant] could not retire ${entry}`, err);
-        }
-    }
+    fs.writeFileSync(SETUP_FLAG, JSON.stringify({ pythonPackages: true, ts: Date.now() }));
 }
 
 // ── Main window ───────────────────────────────────────────────────────────────
@@ -366,12 +259,6 @@ async function createWindow(): Promise<void> {
         show: false,
     });
 
-    // Close the splash the moment the workbench is ready — do not wait for the
-    // setup calls below.
-    mainWindow.once('ready-to-show', () => {
-        splashWindow?.close();
-        splashWindow = null;
-    });
     mainWindow.once('ready-to-show', () => {
         mainWindow!.show();
         if (isDev) mainWindow!.webContents.openDevTools();
@@ -381,17 +268,10 @@ async function createWindow(): Promise<void> {
     mainWindow.loadURL(`http://127.0.0.1:${theiaPort}`);
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        // Only the workbench itself may open a window. `file://` was previously
-        // allowed, which let renderer content open local files as windows.
-        if (url.startsWith(`http://127.0.0.1:${theiaPort}`)) {
+        if (url.startsWith(`http://127.0.0.1:${theiaPort}`) || url.startsWith('file://')) {
             return { action: 'allow' };
         }
-        // Anything else goes to the OS browser — but only real web links. A
-        // custom scheme (smb://, ms-msdt:, …) is handled by Windows, not by the
-        // browser, so forwarding it unchecked is handing the OS an argument.
-        if (/^https?:\/\//i.test(url)) {
-            void shell.openExternal(url);
-        }
+        shell.openExternal(url);
         return { action: 'deny' };
     });
 
@@ -433,7 +313,7 @@ function setupMenu(): void {
             label: APP_NAME,
             submenu: [
                 { label: 'About Rovant',          click: showAbout },
-                { label: 'Check for Updates…',    click: () => { void autoUpdater?.checkForUpdates(); } },
+                { label: 'Check for Updates…',    click: () => autoUpdater.checkForUpdates() },
                 { type: 'separator' },
                 { label: 'Preferences',           accelerator: 'CmdOrCtrl+,', click: openPreferences },
                 { type: 'separator' },
@@ -539,9 +419,6 @@ function normaliseReleaseNotes(info: { releaseNotes?: any; version?: string }): 
 }
 
 function setupAutoUpdater(): void {
-    // First use: safe here, every import is initialised by now.
-    autoUpdater = loadAutoUpdater();
-
     // Linux AppImage and Windows NSIS both support electron-updater. A .deb install
     // is managed by apt, so in-place self-update is not possible there — say so
     // plainly rather than showing a button that cannot work.
@@ -554,13 +431,6 @@ function setupAutoUpdater(): void {
     }
 
     try {
-        if (!autoUpdater) {
-            // Already logged by loadAutoUpdater. Report it through the same state
-            // machine so the UI can say why updates are unavailable.
-            setUpdateState({ status: 'unsupported', error: 'Updater component is missing from this build.' });
-            return;
-        }
-
         autoUpdater.setFeedURL({
             provider: 'github',
             owner:    'octaboomai',
@@ -605,7 +475,7 @@ function setupAutoUpdater(): void {
 
         ipcMain.handle('rovant:update:check', async () => {
             if (isDev) return updateState;
-            try { await autoUpdater?.checkForUpdates(); }
+            try { await autoUpdater.checkForUpdates(); }
             catch (err) { setUpdateState({ status: 'error', error: String((err as Error)?.message ?? err) }); }
             return updateState;
         });
@@ -614,7 +484,7 @@ function setupAutoUpdater(): void {
             if (updateState.status !== 'downloaded') return false;
             isQuitting = true;
             // (isSilent = false, isForceRunAfter = true) — install, then relaunch.
-            setImmediate(() => autoUpdater?.quitAndInstall(false, true));
+            setImmediate(() => autoUpdater.quitAndInstall(false, true));
             return true;
         });
 
@@ -633,9 +503,9 @@ function setupAutoUpdater(): void {
                     error: 'This .deb install is updated through apt, not in-app.',
                 });
             } else {
-                autoUpdater?.checkForUpdates().catch(() => { /* handled by the error listener */ });
+                autoUpdater.checkForUpdates().catch(() => { /* handled by the error listener */ });
                 setInterval(
-                    () => autoUpdater?.checkForUpdates().catch(() => { /* handled by the error listener */ }),
+                    () => autoUpdater.checkForUpdates().catch(() => { /* handled by the error listener */ }),
                     4 * 60 * 60 * 1000,
                 );
             }

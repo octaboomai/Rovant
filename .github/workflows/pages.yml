@@ -12,10 +12,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  # deploy-pages@v4 lists the uploaded artifact through the Actions API. A
-  # `permissions:` block sets every unlisted scope to `none`, so without this
-  # the upload succeeds and the deploy still reports "Found 0 artifact(s)".
-  actions: read
 
 concurrency:
   group: pages

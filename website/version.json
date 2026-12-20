@@ -1,22 +1,21 @@
 {
   "$comment": "Machine-readable update manifest. Bump latestVersion, versionCode and the download URLs with every release. The desktop app prefers electron-updater (latest.yml on GitHub Releases); this file is the stable, cacheable endpoint for anything that cannot use it, and for future mobile builds.",
-  "latestVersion": "0.2.10",
-  "versionCode": 2100,
-  "publishedAt": "2026-12-06T00:00:00Z",
+  "latestVersion": "0.2.11",
+  "versionCode": 211,
+  "publishedAt": "2026-12-20T12:00:00Z",
   "mandatory": false,
   "minimumSupported": "0.1.0",
   "releaseNotes": [
-    "Security: command injection in the mesh endpoint closed",
-    "Security: file reads contained, symlinks and traversal rejected",
-    "Security: Host/Origin enforced \u2014 no more DNS-rebinding access",
-    "Windows installer no longer hangs waiting for a keypress",
-    "Toolchain panel no longer reports missing tools as installed",
-    "Workspace-trust dialog is clickable"
+    "Run C/C++ files without a shell \u2014 fixes the exit-code 127 failure",
+    "Removed the cppdbg debug config that no adapter could serve",
+    "Update status is now always visible in the status bar",
+    "Syntax highlighting registers correctly (monaco import)",
+    "rosbridge panel shows the right URL, so Connect works"
   ],
   "downloadUrls": {
-    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-0.2.10-windows-x64.exe",
-    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/Rovant-0.2.10.AppImage",
-    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.10/rovant-desktop_0.2.10_amd64.deb",
+    "windows": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-0.2.11-windows-x64.exe",
+    "linux": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/Rovant-0.2.11.AppImage",
+    "linuxDeb": "https://github.com/octaboomai/Rovant/releases/download/v0.2.11/rovant-desktop_0.2.11_amd64.deb",
     "android": null
   }
 }
